@@ -1,0 +1,52 @@
+# routines.yaml — Pulse definitions.
+# action: map-check runs inside SHADOW (pure function of the files).
+# action: agent    means Claude Code runs the prompt and writes results to the listed paths.
+routines:
+  - id: morning-priority-digest
+    title: Morning Priority Digest
+    schedule: "0 7 * * *"
+    action: agent
+    reads: [CLAUDE.md, systems/daily-execution-schedule.md, pulse/needs-human-check.yaml]
+    writes: [pulse/digest.md]
+    prompt: >
+      Read CLAUDE.md and the schedule. List open queue items, notes updated in the last 48h,
+      and propose today's top 3 tasks. Write pulse/digest.md. Do not edit notes.
+
+  - id: nightly-map-check
+    title: Nightly Broken-Link / Map Check
+    schedule: "30 23 * * *"
+    action: map-check
+    reads: ["**/*.md"]
+    writes: [pulse/needs-human-check.yaml, pulse/runs.yaml]
+    prompt: >
+      Find links with no target, notes with no inbound links, and notes missing frontmatter.
+      Propose one queue item per problem.
+
+  - id: environment-reset-gate
+    title: Environment Reset Gate
+    schedule: "before each deep or free block"
+    action: agent
+    reads: [systems/environment-reset-checklist.md]
+    writes: [pulse/runs.yaml]
+    prompt: >
+      Walk the reset checklist with me item by item. Log the gate as passed or skipped.
+
+  - id: derivation-sprint-log
+    title: Deep-Work / Derivation Sprint Log
+    schedule: "after each deep block"
+    action: agent
+    reads: [physics-math/_index.md, physics-math/derivation-checklist.md]
+    writes: [physics-math/logs/]
+    prompt: >
+      Ask what was derived, how long each problem took, and where the gaps (⟂) were.
+      Create physics-math/logs/problem-log-<date>.md and link it from the hub.
+
+  - id: weekly-training-review
+    title: Weekly Training Review
+    schedule: "0 18 * * 0"
+    action: agent
+    reads: [training/_index.md, training/logs/]
+    writes: [pulse/needs-human-check.yaml]
+    prompt: >
+      Compare this week's session logs with the standards in calisthenics-strength.md.
+      Propose next week's targets as queue items.

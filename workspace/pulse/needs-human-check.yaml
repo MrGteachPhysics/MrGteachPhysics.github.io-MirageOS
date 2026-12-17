@@ -1,0 +1,38 @@
+# Agents append. Only the human sets status: done or dismissed.
+items:
+  - id: q-0412
+    routine: nightly-map-check
+    created: 2026-12-16T23:30
+    kind: broken-link
+    target: physics-math/vectors-dot-cross.md
+    proposal: "[[dot-product-proofs]] has no target. Create a stub note in physics-math/, or remove the link?"
+    status: open
+  - id: q-0413
+    routine: weekly-training-review
+    created: 2026-12-13T18:02
+    kind: plan-change
+    target: training/calisthenics-strength.md
+    proposal: "Hollow hold has improved 3 sessions running. Raise the standard from 3 × 45s to 3 × 50s?"
+    status: open
+  - id: q-0414
+    routine: morning-priority-digest
+    created: 2026-12-17T07:00
+    kind: task
+    target: engineering/esp32-s3-wearable.md
+    proposal: "Wake-word milestone has had no commits for 4 days. Schedule deep block 1 tomorrow on ESP-SR integration?"
+    status: open
+  - id: q-0409
+    routine: derivation-sprint-log
+    created: 2026-12-16T21:40
+    kind: gap
+    target: physics-math/quantum-wave-concepts.md
+    proposal: "Gap logged on wave packet spreading. Add a study target: dispersion relation ω(k) for a free particle."
+    status: open
+  - id: q-0401
+    routine: nightly-map-check
+    created: 2026-12-12T23:30
+    kind: orphan
+    target: knowledge/methods/visual-shorthand.md
+    proposal: "visual-shorthand has one inbound link. Link it from notebook-indexing?"
+    status: done
+    resolved: 2026-12-13T08:12

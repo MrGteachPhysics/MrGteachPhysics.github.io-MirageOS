@@ -1,0 +1,30 @@
+{
+  "name": "shadow-os",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SHADOW // AI OS: a local-first MAPS (Memory, Agent, Pulse, Screen) workspace viewer",
+  "scripts": {
+    "snapshot": "node scripts/snapshot-workspace.mjs",
+    "predev": "npm run snapshot",
+    "dev": "next dev -p 3333",
+    "prebuild": "npm run snapshot",
+    "build": "next build",
+    "start": "next start -p 3333",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource/chakra-petch": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "^5.9.3"
+  }
+}

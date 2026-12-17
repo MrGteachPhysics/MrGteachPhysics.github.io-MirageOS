@@ -1,0 +1,56 @@
+# Append-only run log. One entry per routine execution.
+runs:
+  - { routine: morning-priority-digest, at: 2026-12-01T07:00, status: ok, note: "digest written" }
+  - { routine: environment-reset-gate, at: 2026-12-01T07:32, status: ok, note: "gate passed" }
+  - { routine: nightly-map-check, at: 2026-12-01T23:30, status: ok, note: "clean" }
+  - { routine: morning-priority-digest, at: 2026-12-02T07:00, status: ok, note: "digest written" }
+  - { routine: environment-reset-gate, at: 2026-12-02T07:32, status: ok, note: "gate passed" }
+  - { routine: derivation-sprint-log, at: 2026-12-02T21:30, status: ok, note: "problem log created" }
+  - { routine: nightly-map-check, at: 2026-12-02T23:30, status: ok, note: "clean" }
+  - { routine: morning-priority-digest, at: 2026-12-03T07:00, status: ok, note: "digest written" }
+  - { routine: nightly-map-check, at: 2026-12-03T23:30, status: ok, note: "clean" }
+  - { routine: morning-priority-digest, at: 2026-12-04T07:00, status: ok, note: "digest written" }
+  - { routine: environment-reset-gate, at: 2026-12-04T07:32, status: ok, note: "gate passed" }
+  - { routine: derivation-sprint-log, at: 2026-12-04T21:30, status: ok, note: "problem log created" }
+  - { routine: nightly-map-check, at: 2026-12-04T23:30, status: ok, note: "clean" }
+  - { routine: morning-priority-digest, at: 2026-12-05T07:00, status: ok, note: "digest written" }
+  - { routine: environment-reset-gate, at: 2026-12-05T07:32, status: skipped, note: "late start" }
+  - { routine: nightly-map-check, at: 2026-12-05T23:30, status: ok, note: "clean" }
+  - { routine: morning-priority-digest, at: 2026-12-06T07:00, status: ok, note: "digest written" }
+  - { routine: derivation-sprint-log, at: 2026-12-06T21:30, status: ok, note: "problem log created" }
+  - { routine: nightly-map-check, at: 2026-12-06T23:30, status: ok, note: "clean" }
+  - { routine: weekly-training-review, at: 2026-12-06T18:00, status: ok, note: "targets proposed" }
+  - { routine: morning-priority-digest, at: 2026-12-07T07:00, status: ok, note: "digest written" }
+  - { routine: environment-reset-gate, at: 2026-12-07T07:32, status: ok, note: "gate passed" }
+  - { routine: nightly-map-check, at: 2026-12-07T23:30, status: ok, note: "clean" }
+  - { routine: morning-priority-digest, at: 2026-12-08T07:00, status: ok, note: "digest written" }
+  - { routine: environment-reset-gate, at: 2026-12-08T07:32, status: ok, note: "gate passed" }
+  - { routine: nightly-map-check, at: 2026-12-08T23:30, status: ok, note: "clean" }
+  - { routine: morning-priority-digest, at: 2026-12-09T07:00, status: ok, note: "digest written" }
+  - { routine: derivation-sprint-log, at: 2026-12-09T21:30, status: ok, note: "problem log created" }
+  - { routine: nightly-map-check, at: 2026-12-09T23:30, status: ok, note: "clean" }
+  - { routine: morning-priority-digest, at: 2026-12-10T07:00, status: ok, note: "digest written" }
+  - { routine: environment-reset-gate, at: 2026-12-10T07:32, status: ok, note: "gate passed" }
+  - { routine: nightly-map-check, at: 2026-12-10T23:30, status: ok, note: "clean" }
+  - { routine: morning-priority-digest, at: 2026-12-11T07:00, status: ok, note: "digest written" }
+  - { routine: environment-reset-gate, at: 2026-12-11T07:32, status: ok, note: "gate passed" }
+  - { routine: derivation-sprint-log, at: 2026-12-11T21:30, status: ok, note: "problem log created" }
+  - { routine: nightly-map-check, at: 2026-12-11T23:30, status: ok, note: "clean" }
+  - { routine: morning-priority-digest, at: 2026-12-12T07:00, status: ok, note: "digest written" }
+  - { routine: nightly-map-check, at: 2026-12-12T23:30, status: flagged, note: "1 weak orphan" }
+  - { routine: morning-priority-digest, at: 2026-12-13T07:00, status: ok, note: "digest written" }
+  - { routine: environment-reset-gate, at: 2026-12-13T07:32, status: ok, note: "gate passed" }
+  - { routine: derivation-sprint-log, at: 2026-12-13T21:30, status: ok, note: "problem log created" }
+  - { routine: nightly-map-check, at: 2026-12-13T23:30, status: ok, note: "clean" }
+  - { routine: weekly-training-review, at: 2026-12-13T18:00, status: ok, note: "targets proposed" }
+  - { routine: morning-priority-digest, at: 2026-12-14T07:00, status: ok, note: "digest written" }
+  - { routine: environment-reset-gate, at: 2026-12-14T07:32, status: ok, note: "gate passed" }
+  - { routine: nightly-map-check, at: 2026-12-14T23:30, status: ok, note: "clean" }
+  - { routine: morning-priority-digest, at: 2026-12-15T07:00, status: ok, note: "digest written" }
+  - { routine: nightly-map-check, at: 2026-12-15T23:30, status: ok, note: "clean" }
+  - { routine: morning-priority-digest, at: 2026-12-16T07:00, status: ok, note: "digest written" }
+  - { routine: environment-reset-gate, at: 2026-12-16T07:32, status: ok, note: "gate passed" }
+  - { routine: derivation-sprint-log, at: 2026-12-16T21:30, status: ok, note: "problem log created" }
+  - { routine: nightly-map-check, at: 2026-12-16T23:30, status: flagged, note: "1 broken link" }
+  - { routine: morning-priority-digest, at: 2026-12-17T07:00, status: ok, note: "digest written" }
+  - { routine: environment-reset-gate, at: 2026-12-17T07:32, status: ok, note: "gate passed" }
