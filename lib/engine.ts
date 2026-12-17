@@ -70,6 +70,7 @@ export class GraphEngine {
   reducedMotion = false;
 
   private raf = 0;
+  private reserved: [number, number, number, number][] = []; // screen boxes of guide labels
   private dirty = true;
   private drag: { x: number; y: number; cx: number; cy: number; yaw: number; pitch: number; moved: boolean; id: number } | null = null;
   private pointer = { x: -1, y: -1 };
@@ -177,9 +178,12 @@ export class GraphEngine {
     for (const p of pts) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
     const pad = this.view === 'timeline' ? 120 : this.view === 'rings' ? 92 : this.view === 'circle' ? 80 : 60;
     // Keep the graph clear of the filter strip (top) and readout (bottom).
-    const top = this.W < 700 ? 56 : 104, bottom = 34;
+    const top = this.W < 700 ? 150 : 122, bottom = 34;
     const availH = Math.max(120, this.H - top - bottom);
-    const k = Math.max(0.2, Math.min(2.2, Math.min(this.W / (x1 - x0 + pad * 2), availH / (y1 - y0 + pad * 2))));
+    // Labels are drawn at fixed pixel size, so keep a pixel margin at the sides too.
+    const sideM = this.W < 700 ? 64 : 24;
+    const availW = Math.max(120, this.W - sideM * 2);
+    const k = Math.max(0.15, Math.min(2.2, Math.min(availW / (x1 - x0 + pad * 2), availH / (y1 - y0 + pad * 2))));
     const shift = ((top + this.H - bottom) / 2 - this.H / 2) / k;
     const to = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 - shift, k };
     if (animate && !this.reducedMotion) this.animateCam(to);
@@ -420,6 +424,7 @@ export class GraphEngine {
     const { ctx, dpr } = this;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, this.W, this.H);
+    this.reserved = [];
     const time = this.motion && !this.reducedMotion ? now / 1000 : 0;
 
     this.drawGuides(time);
@@ -754,7 +759,7 @@ export class GraphEngine {
     const sel = this.selection?.kind === 'node' ? this.selection.id : null;
     const z = this.cam.k;
     // Collision grid: skip labels that would overlap an already placed one.
-    const placed: [number, number, number, number][] = [];
+    const placed: [number, number, number, number][] = [...this.reserved];
     const ranked = [...order].sort((a, b) => this.labelRank(b) - this.labelRank(a));
     for (const r of ranked) {
       const n = r.n;
@@ -766,7 +771,7 @@ export class GraphEngine {
       if (!this.labels && !important) continue;
       const s = this.screenR(r);
       const hub = n.id === this.meta.hubId;
-      const text = hub ? n.title.toUpperCase() : n.missing ? `${n.title} ⨯` : n.title;
+      const text = hub ? n.title.toUpperCase() : n.missing ? `${n.title} · missing` : n.title;
       const size = hub ? 12 : n.type === 'map-root' ? 11 : 10;
       const font = hub || n.type === 'map-root' ? FONT_UI : FONT_MONO;
       this.ctx.font = `${hub || n.type === 'map-root' ? 600 : 400} ${size}px ${font}`;
@@ -776,8 +781,9 @@ export class GraphEngine {
       else if (this.view === 'circle' || this.view === 'rings') {
         const o = this.toScreen(0, 0);
         const dx = r.sx - o.x;
-        align = this.view === 'circle' ? (dx >= 0 ? 'left' : 'right') : 'left';
-        lx = this.view === 'circle' ? r.sx + (dx >= 0 ? s + 6 : -s - 6) : r.sx + s + 5;
+        // Labels point away from the centre so they never cross the hub or the ring ruler.
+        align = dx >= 0 ? 'left' : 'right';
+        lx = r.sx + (dx >= 0 ? s + 6 : -s - 6);
         ly = r.sy + 3.5;
       } else if (this.view === 'timeline') { lx = r.sx - 3; ly = r.sy - s - 5; align = 'left'; }
       else { lx = r.sx + s + 5; ly = r.sy + 3.5; align = 'left'; }
@@ -870,6 +876,11 @@ export class GraphEngine {
     ctx.strokeText(t, x, y);
     ctx.fillStyle = color;
     ctx.fillText(t, x, y);
+    if (caps) {
+      const w = ctx.measureText(t).width;
+      const x0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+      this.reserved.push([x0 - 3, y - size - 1, x0 + w + 3, y + 3]);
+    }
     ctx.restore();
   }
 

@@ -62,6 +62,8 @@ export default function Shadow() {
   useEffect(() => {
     setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), 1000);
+    // On narrow screens the dock is a sheet over the graph: start with it closed.
+    if (window.innerWidth < 980) setDock(null);
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     const apply = () => { setReduced(mq.matches); if (mq.matches) setMotion(false); };
     apply();

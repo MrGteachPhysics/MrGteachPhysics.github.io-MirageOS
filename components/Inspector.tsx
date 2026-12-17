@@ -27,8 +27,8 @@ export function Inspector({ ws, selection, fileMap, actions, persistent, now }: 
     return (
       <div className="insp">
         <header className="insp-head">
-          <div className="insp-kicker mono">LINK</div>
           <h2 className="insp-title">{s.title} <span className="dim">→</span> {t.title}</h2>
+          <div className="insp-meta mono">LINK · {EDGE_KIND[e.kind].toUpperCase()}</div>
         </header>
         <dl className="kv">
           <dt>KIND</dt><dd className={e.kind === 'broken' ? 'red' : ''}>{EDGE_KIND[e.kind]}</dd>
@@ -71,12 +71,12 @@ function NodeInspector({ n, ws, fileMap, actions, persistent, now }: { n: GNode;
   return (
     <div className="insp">
       <header className="insp-head" style={{ ['--dc' as string]: color }}>
-        <div className="insp-kicker mono">
+        <h2 className="insp-title">{n.title}</h2>
+        <div className="insp-meta mono">
           <span className="swatch" style={{ background: color }} />
           {n.type.toUpperCase()} · {DOMAIN_META[n.domain].short.toUpperCase()}
           {n.status && <span className="tag">{n.status.toUpperCase()}</span>}
         </div>
-        <h2 className="insp-title">{n.title}</h2>
         {n.summary && <p className="insp-summary">{n.summary}</p>}
       </header>
 

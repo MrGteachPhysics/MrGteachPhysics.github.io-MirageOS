@@ -1,0 +1,495 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-17T23:20:40.928620+00:00",
+  "title": "Design System: SHADOW // AI OS",
+  "extensions": {
+    "colorMeta": {
+      "obsidian": {
+        "role": "neutral",
+        "displayName": "Obsidian",
+        "canonical": "#07090b",
+        "tonalRamp": [
+          "#010202",
+          "#030404",
+          "#040507",
+          "#060709",
+          "#07090b",
+          "#515354",
+          "#9c9d9d",
+          "#dadada"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel",
+        "canonical": "#0a0e11",
+        "tonalRamp": [
+          "#020303",
+          "#040607",
+          "#06080a",
+          "#080b0e",
+          "#0a0e11",
+          "#545658",
+          "#9d9fa0",
+          "#dadbdb"
+        ]
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Raised",
+        "canonical": "#0f151a",
+        "tonalRamp": [
+          "#030405",
+          "#06080a",
+          "#090d10",
+          "#0c1115",
+          "#0f151a",
+          "#575b5f",
+          "#9fa1a3",
+          "#dbdcdd"
+        ]
+      },
+      "pressed": {
+        "role": "neutral",
+        "displayName": "Pressed",
+        "canonical": "#142028",
+        "tonalRamp": [
+          "#040608",
+          "#080d10",
+          "#0c1318",
+          "#101a20",
+          "#142028",
+          "#5a6368",
+          "#a1a6a9",
+          "#dcdedf"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#1b2831",
+        "tonalRamp": [
+          "#05080a",
+          "#0b1014",
+          "#10181d",
+          "#162027",
+          "#1b2831",
+          "#5f686f",
+          "#a4a9ad",
+          "#dddfe0"
+        ]
+      },
+      "hairline-strong": {
+        "role": "neutral",
+        "displayName": "Hairline Strong",
+        "canonical": "#27414e",
+        "tonalRamp": [
+          "#080d10",
+          "#101a1f",
+          "#17272f",
+          "#1f343e",
+          "#27414e",
+          "#687a83",
+          "#a9b3b8",
+          "#dfe2e4"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#e6f0f4",
+        "tonalRamp": [
+          "#2e3031",
+          "#5c6062",
+          "#8a9092",
+          "#b8c0c3",
+          "#e6f0f4",
+          "#eef4f7",
+          "#f5f9fb",
+          "#fbfdfd"
+        ]
+      },
+      "ink-secondary": {
+        "role": "neutral",
+        "displayName": "Ink Secondary",
+        "canonical": "#a3b7c3",
+        "tonalRamp": [
+          "#212527",
+          "#41494e",
+          "#626e75",
+          "#82929c",
+          "#a3b7c3",
+          "#bfcdd5",
+          "#dae2e7",
+          "#f1f4f6"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Ink Muted",
+        "canonical": "#71889a",
+        "tonalRamp": [
+          "#171b1f",
+          "#2d363e",
+          "#44525c",
+          "#5a6d7b",
+          "#71889a",
+          "#9cacb8",
+          "#c6cfd7",
+          "#eaedf0"
+        ]
+      },
+      "signal-cyan": {
+        "role": "primary",
+        "displayName": "Signal Cyan",
+        "canonical": "#4fd2ee",
+        "tonalRamp": [
+          "#102a30",
+          "#20545f",
+          "#2f7e8f",
+          "#3fa8be",
+          "#4fd2ee",
+          "#84e0f3",
+          "#b9edf8",
+          "#e5f8fc"
+        ]
+      },
+      "signal-amber": {
+        "role": "primary",
+        "displayName": "Signal Amber",
+        "canonical": "#f4b740",
+        "tonalRamp": [
+          "#31250d",
+          "#62491a",
+          "#926e26",
+          "#c39233",
+          "#f4b740",
+          "#f7cd79",
+          "#fbe2b3",
+          "#fdf4e2"
+        ]
+      },
+      "signal-emerald": {
+        "role": "secondary",
+        "displayName": "Signal Emerald",
+        "canonical": "#3fe0a0",
+        "tonalRamp": [
+          "#0d2d20",
+          "#195a40",
+          "#268660",
+          "#32b380",
+          "#3fe0a0",
+          "#79e9bc",
+          "#b2f3d9",
+          "#e2faf1"
+        ]
+      },
+      "alarm-red": {
+        "role": "secondary",
+        "displayName": "Alarm Red",
+        "canonical": "#ff5a4a",
+        "tonalRamp": [
+          "#33120f",
+          "#66241e",
+          "#99362c",
+          "#cc483b",
+          "#ff5a4a",
+          "#ff8c80",
+          "#ffbdb7",
+          "#ffe6e4"
+        ]
+      },
+      "domain-knowledge": {
+        "role": "domain",
+        "displayName": "Knowledge ink",
+        "canonical": "#4fd2ee",
+        "tonalRamp": [
+          "#102a30",
+          "#20545f",
+          "#2f7e8f",
+          "#3fa8be",
+          "#4fd2ee",
+          "#84e0f3",
+          "#b9edf8",
+          "#e5f8fc"
+        ]
+      },
+      "domain-physics-math": {
+        "role": "domain",
+        "displayName": "Physics & Math ink",
+        "canonical": "#f4b740",
+        "tonalRamp": [
+          "#31250d",
+          "#62491a",
+          "#926e26",
+          "#c39233",
+          "#f4b740",
+          "#f7cd79",
+          "#fbe2b3",
+          "#fdf4e2"
+        ]
+      },
+      "domain-engineering": {
+        "role": "domain",
+        "displayName": "Engineering ink",
+        "canonical": "#3fe0a0",
+        "tonalRamp": [
+          "#0d2d20",
+          "#195a40",
+          "#268660",
+          "#32b380",
+          "#3fe0a0",
+          "#79e9bc",
+          "#b2f3d9",
+          "#e2faf1"
+        ]
+      },
+      "domain-systems": {
+        "role": "domain",
+        "displayName": "Systems ink",
+        "canonical": "#9fb6cc",
+        "tonalRamp": [
+          "#202429",
+          "#404952",
+          "#5f6d7a",
+          "#7f92a3",
+          "#9fb6cc",
+          "#bcccdb",
+          "#d9e2eb",
+          "#f1f4f7"
+        ]
+      },
+      "domain-training": {
+        "role": "domain",
+        "displayName": "Training ink",
+        "canonical": "#ff7150",
+        "tonalRamp": [
+          "#331710",
+          "#662d20",
+          "#994430",
+          "#cc5a40",
+          "#ff7150",
+          "#ff9c84",
+          "#ffc6b9",
+          "#ffeae5"
+        ]
+      },
+      "domain-creative": {
+        "role": "domain",
+        "displayName": "Creative ink",
+        "canonical": "#ff8fbd",
+        "tonalRamp": [
+          "#331d26",
+          "#66394c",
+          "#995671",
+          "#cc7297",
+          "#ff8fbd",
+          "#ffb1d1",
+          "#ffd2e5",
+          "#ffeef5"
+        ]
+      },
+      "domain-core": {
+        "role": "domain",
+        "displayName": "Core ink",
+        "canonical": "#e8f1f5",
+        "tonalRamp": [
+          "#2e3031",
+          "#5d6062",
+          "#8b9193",
+          "#bac1c4",
+          "#e8f1f5",
+          "#eff5f8",
+          "#f6f9fb",
+          "#fcfdfe"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "wordmark": {
+        "displayName": "Wordmark",
+        "purpose": "SHADOW brand only."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Inspector node title."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Summaries, proposals, rendered Markdown."
+      },
+      "label-caps": {
+        "displayName": "Label Caps",
+        "purpose": "Tabs, section headers, buttons."
+      },
+      "readout": {
+        "displayName": "Readout",
+        "purpose": "Counts, paths, ids, timestamps, command line."
+      },
+      "readout-small": {
+        "displayName": "Readout Small",
+        "purpose": "Key/value labels, canvas rulers, axes."
+      }
+    },
+    "shadows": [
+      {
+        "name": "selected-ring",
+        "value": "inset 0 0 0 1px rgba(79,210,238,0.4)",
+        "purpose": "Selected file-tree row; the only shadow, a ring not a lift."
+      },
+      {
+        "name": "focus-underline",
+        "value": "inset 0 -2px 0 #4fd2ee",
+        "purpose": "Command line focus."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "All CSS state transitions (150ms) and dock chevrons (160–180ms)."
+      },
+      {
+        "name": "view-morph",
+        "value": "260ms easeOutExpo (canvas)",
+        "purpose": "Node positions between views."
+      },
+      {
+        "name": "camera",
+        "value": "320ms easeOutExpo (canvas)",
+        "purpose": "Fit, focus and zoom moves."
+      },
+      {
+        "name": "hub-arcs",
+        "value": "0.6 / -0.25 / 0.18 rad/s",
+        "purpose": "Rotating rings around CLAUDE.md, motion toggle only."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "wide",
+        "value": "1540px"
+      },
+      {
+        "name": "hud-icons",
+        "value": "1360px"
+      },
+      {
+        "name": "no-counters",
+        "value": "1180px"
+      },
+      {
+        "name": "sheet",
+        "value": "980px"
+      },
+      {
+        "name": "phone",
+        "value": "640px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Default square action.",
+      "html": "<button class=\"ds-btn\">EDIT FILE</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;font:600 11px 'Chakra Petch',sans-serif;letter-spacing:.1em;color:#a3b7c3;border:1px solid #27414e;background:#0a0e11;cursor:pointer;transition:border-color 150ms cubic-bezier(.16,1,.3,1),color 150ms}.ds-btn:hover{color:#e6f0f4;border-color:#71889a}.ds-btn:active{background:#142028}.ds-btn:focus-visible{outline:1px solid #4fd2ee;outline-offset:2px}"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one committing action in a panel.",
+      "html": "<button class=\"ds-btn-primary\">WRITE TO DISK</button>",
+      "css": ".ds-btn-primary{height:28px;padding:0 11px;font:600 11px 'Chakra Petch',sans-serif;letter-spacing:.1em;color:#071014;background:#4fd2ee;border:1px solid #4fd2ee;cursor:pointer}.ds-btn-primary:hover{background:#7fe0f4;border-color:#7fe0f4}.ds-btn-primary:focus-visible{outline:1px solid #4fd2ee;outline-offset:2px}.ds-btn-primary:active{background:#3bb8d2}"
+    },
+    {
+      "name": "View Tab",
+      "kind": "nav",
+      "refersTo": "view-tab",
+      "description": "Segmented view switcher; amber fill marks the active view.",
+      "html": "<nav class=\"ds-tabs\"><button class=\"ds-tab ds-on\">RINGS</button><button class=\"ds-tab\">CIRCLE</button><button class=\"ds-tab\">3D ORBIT</button></nav>",
+      "css": ".ds-tabs{display:flex;height:46px;background:#07090b;border-bottom:1px solid #1b2831}.ds-tab{padding:0 14px;font:600 12px 'Chakra Petch',sans-serif;letter-spacing:.14em;color:#a3b7c3;background:none;border:0;border-right:1px solid #1b2831;cursor:pointer}.ds-tab:hover{color:#e6f0f4;background:#0f151a}.ds-tab:focus-visible{outline:1px solid #4fd2ee;outline-offset:-2px}.ds-tab:active{background:#142028}.ds-tab.ds-on{background:#f4b740;color:#0a0e11}"
+    },
+    {
+      "name": "Domain Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Filter chip with domain swatch and count.",
+      "html": "<button class=\"ds-chip ds-on\" style=\"--c:#f4b740\"><span class=\"ds-sw\"></span>physics-math <span class=\"ds-n\">9</span></button>",
+      "css": ".ds-chip{display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 9px;font:500 12px 'JetBrains Mono',monospace;color:#a3b7c3;background:#0a0e11;border:1px solid #27414e;cursor:pointer}.ds-chip:hover{color:#e6f0f4;border-color:var(--c)}.ds-chip:focus-visible{outline:1px solid #4fd2ee;outline-offset:2px}.ds-chip:active{background:#142028}.ds-chip.ds-on{color:#e6f0f4;border-color:var(--c);background:color-mix(in srgb,var(--c) 12%,#0a0e11)}.ds-sw{width:8px;height:8px;background:var(--c)}.ds-n{color:#71889a;font-size:11px}.ds-on .ds-n{color:var(--c)}"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Mono input well.",
+      "html": "<input class=\"ds-field\" placeholder=\"target id, e.g. vectors-dot-cross\">",
+      "css": ".ds-field{height:30px;padding:0 9px;background:#07090b;border:1px solid #27414e;font:12px 'JetBrains Mono',monospace;color:#e6f0f4;caret-color:#f4b740;outline:none;width:280px}.ds-field:hover{border-color:#71889a}.ds-field:focus-visible,.ds-field:focus{border-color:#4fd2ee}.ds-field:active{border-color:#4fd2ee}"
+    },
+    {
+      "name": "Run Strip",
+      "kind": "custom",
+      "description": "14-day routine run history; one cell per day.",
+      "html": "<div class=\"ds-strip\"><i class=\"ok\"></i><i class=\"ok\"></i><i></i><i class=\"flag\"></i><i class=\"ok\"></i><i class=\"skip\"></i><i class=\"ok\"></i><i class=\"ok\"></i><i></i><i class=\"ok\"></i><i class=\"fail\"></i><i class=\"ok\"></i><i class=\"flag\"></i><i class=\"ok\"></i></div>",
+      "css": ".ds-strip{display:grid;grid-template-columns:repeat(14,1fr);gap:3px;width:320px}.ds-strip i{height:10px;border:1px solid #27414e}.ds-strip .ok{background:#3fe0a0;border-color:#3fe0a0}.ds-strip .flag{background:#f4b740;border-color:#f4b740}.ds-strip .skip{background:#71889a;border-color:#71889a}.ds-strip .fail{background:#ff5a4a;border-color:#ff5a4a}.ds-strip:hover{outline:none}.ds-strip:focus-visible{outline:1px solid #4fd2ee}.ds-strip:active{opacity:1}"
+    },
+    {
+      "name": "Command Line",
+      "kind": "input",
+      "description": "Terminal-style command bar.",
+      "html": "<label class=\"ds-cmd\"><span class=\"ds-p\">shadow:<b>~</b><em>❯</em></span><input placeholder=\"focus physics · view orbit · open routines\"></label>",
+      "css": ".ds-cmd{display:flex;align-items:center;gap:10px;height:42px;padding:0 14px;background:#07090b;border-top:1px solid #1b2831;width:560px}.ds-cmd:focus-within{box-shadow:inset 0 -2px 0 #4fd2ee}.ds-cmd:hover{background:#0a0e11}.ds-cmd:active{background:#0a0e11}.ds-p{font:12.5px 'JetBrains Mono',monospace;color:#3fe0a0}.ds-p b{color:#4fd2ee;font-weight:400}.ds-p em{color:#f4b740;font-style:normal}.ds-cmd input{flex:1;background:none;border:0;outline:none;font:13px 'JetBrains Mono',monospace;color:#e6f0f4;caret-color:#f4b740}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Instrument Panel",
+    "overview": "SHADOW is an instrument over a real folder, not a dashboard of cards. One canvas carries the whole workspace. Everything around it (top HUD, filter strip, dock, command line) is a thin bezel of 1px hairlines on an obsidian ground, so the graph is the brightest thing on screen. Color is telemetry: it appears only where it says something, such as a domain, a state or the current selection.",
+    "keyCharacteristics": [
+      "Obsidian ground, hairline structure, zero corner radius.",
+      "Domain inks used only on data (nodes, chips, swatches, bars), never as decoration.",
+      "Amber marks \"active\" (current view, toggles on, the hub, NOW); cyan marks \"action and focus\".",
+      "Two voices: geometric caps for labels, monospace for readouts.",
+      "One canvas, six layouts, animated morphs between them."
+    ],
+    "rules": [
+      {
+        "name": "The Telemetry Rule",
+        "body": "A domain ink appears only on something that belongs to that domain: a node, chip swatch, bar or lane label. If removing the color would lose no information, the color must go.",
+        "section": "colors"
+      },
+      {
+        "name": "The Amber Means Now Rule",
+        "body": "Amber is reserved for the current state: the active view, toggles that are on, the hub and NOW. Never use it for a static label.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Voices Rule",
+        "body": "If it can be counted, copied or typed, it is mono. If it names a place in the interface, it is Chakra Petch caps. Prose is Chakra Petch in sentence case.",
+        "section": "typography"
+      },
+      {
+        "name": "The No Lift Rule",
+        "body": "Nothing floats on a drop shadow. When a layer needs to read as above another, it gets a darker or more opaque fill and a stronger hairline.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep every corner at 0px. The chamfer is only for floating overlays.",
+      "**Do** set every number, path, id and timestamp in JetBrains Mono with tabular figures.",
+      "**Do** use amber only for \"active/now\" and cyan only for \"action/focus\".",
+      "**Do** separate layers with hairlines (#1b2831 for structure, #27414e for controls) and tonal steps.",
+      "**Do** keep view morphs and camera moves at 260–320ms with an exponential ease-out, and stop them when *reduce motion* is set.",
+      "**Do** write every change to a file. The UI never holds state that the folder doesn't."
+    ],
+    "donts": [
+      "**Don't** use rounded pastel badges, SaaS card grids or bouncy drop shadows (owner's brief).",
+      "**Don't** use purple or indigo gradients, or gradients of any kind on surfaces or text (owner's brief).",
+      "**Don't** put a label above a heading. Type and domain metadata goes on a line below the title.",
+      "**Don't** use Unicode glyphs or emoji as icons. Icons come from `components/Icons.tsx`: 16px grid, 1.5 stroke, square caps.",
+      "**Don't** apply a domain ink to anything that doesn't belong to that domain."
+    ]
+  }
+}
