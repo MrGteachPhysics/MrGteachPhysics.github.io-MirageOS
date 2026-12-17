@@ -41,13 +41,14 @@ function groupByDomain(nodes: GNode[]): Map<Domain, GNode[]> {
 }
 
 /** Angular sectors per domain, proportional to node count with a floor. */
-function sectors(groups: Map<Domain, GNode[]>, gap = 0.05) {
+function sectors(groups: Map<Domain, GNode[]>, gap = 0.05, lead = 0) {
   const entries = [...groups.entries()];
   const total = entries.reduce((s, [, l]) => s + Math.max(l.length, 4), 0);
   const out: { domain: Domain; a0: number; a1: number }[] = [];
-  let a = -Math.PI / 2;
+  // `lead` leaves a clear wedge at 12 o'clock (the ring ruler lives there).
+  let a = -Math.PI / 2 + lead / 2;
   for (const [d, l] of entries) {
-    const w = (Math.max(l.length, 4) / total) * TAU;
+    const w = (Math.max(l.length, 4) / total) * (TAU - lead);
     out.push({ domain: d, a0: a + gap / 2, a1: a + w - gap / 2 });
     a += w;
   }
@@ -65,7 +66,7 @@ export function computeLayout(view: ViewName, nodes: GNode[], edges: GEdge[]): L
     const RING: Record<NodeType, number> = { 'map-root': 120, project: 210, skill: 290, note: 370, log: 450, routine: 530 };
     meta.rings = TYPE_ORDER.map((t) => ({ r: RING[t], type: t }));
     const groups = groupByDomain(rest);
-    meta.sectors = sectors(groups);
+    meta.sectors = sectors(groups, 0.05, 0.2);
     meta.sectorR = [80, 560];
     for (const s of meta.sectors) {
       const list = groups.get(s.domain)!;
@@ -95,7 +96,7 @@ export function computeLayout(view: ViewName, nodes: GNode[], edges: GEdge[]): L
     meta.sectors = secs;
   } else if (view === 'areas' || view === 'links') {
     const groups = groupByDomain(rest);
-    const doms = [...groups.keys()].filter((d) => d !== 'core');
+    const doms = [...groups.keys()].filter((d): d is Exclude<Domain, "core"> => d !== "core") as Domain[];
     const A = 300 + doms.length * 12;
     meta.areas = [];
     for (const [d, list] of groups) {
@@ -147,7 +148,7 @@ export function computeLayout(view: ViewName, nodes: GNode[], edges: GEdge[]): L
         pos.set(n.id, { x: X(day * DAY + DAY / 2), y: y + off, z: 0 });
       }
     }
-    if (hubId) pos.set(hubId, { x: x0 - 90, y: 0, z: 0 });
+    if (hubId) pos.set(hubId, { x: x0 - 240, y: 0, z: 0 });
     const span = (t1 - t0) / DAY;
     const every = span <= 35 ? 1 : span <= 120 ? 7 : 30;
     const ticks: { x: number; label: string; major: boolean }[] = [];

@@ -175,9 +175,13 @@ export class GraphEngine {
     if (!pts.length) return;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const p of pts) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
-    const pad = this.view === 'timeline' ? 150 : this.view === 'circle' || this.view === 'rings' ? 110 : 90;
-    const k = Math.max(0.2, Math.min(2.2, Math.min(this.W / (x1 - x0 + pad * 2), this.H / (y1 - y0 + pad * 2))));
-    const to = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, k };
+    const pad = this.view === 'timeline' ? 120 : this.view === 'rings' ? 92 : this.view === 'circle' ? 80 : 60;
+    // Keep the graph clear of the filter strip (top) and readout (bottom).
+    const top = this.W < 700 ? 56 : 104, bottom = 34;
+    const availH = Math.max(120, this.H - top - bottom);
+    const k = Math.max(0.2, Math.min(2.2, Math.min(this.W / (x1 - x0 + pad * 2), availH / (y1 - y0 + pad * 2))));
+    const shift = ((top + this.H - bottom) / 2 - this.H / 2) / k;
+    const to = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 - shift, k };
     if (animate && !this.reducedMotion) this.animateCam(to);
     else { this.cam = to; this.camTo = null; this.invalidate(); }
   }
@@ -448,8 +452,7 @@ export class GraphEngine {
         ctx.strokeStyle = `rgba(${STEEL},0.11)`;
         ctx.setLineDash(ring.type === 'routine' ? [2, 5] : []);
         ctx.beginPath(); ctx.arc(o.x, o.y, ring.r * k, 0, Math.PI * 2); ctx.stroke();
-        const a = -Math.PI / 2 - 0.035;
-        this.text(ring.type.toUpperCase(), o.x + Math.cos(a) * ring.r * k, o.y + Math.sin(a) * ring.r * k - 4, `rgba(${STEEL},0.55)`, 9, 'right', FONT_MONO);
+        this.text(ring.type.toUpperCase(), o.x, o.y - ring.r * k + 3, `rgba(${STEEL},0.6)`, 9, 'center', FONT_MONO);
       }
       ctx.setLineDash([]);
       const [r0, r1] = meta.sectorR;
@@ -479,9 +482,6 @@ export class GraphEngine {
         ctx.lineWidth = 1;
         const mid = (s.a0 + s.a1) / 2;
         const lx = o.x + Math.cos(mid) * (R + 30) * k;
-        if (Math.abs(Math.cos(mid)) > 0.2) {
-          // labels outside the ring are drawn per-node; keep domain label as a band caption
-        }
         this.text(DOMAIN_META[s.domain].short.toUpperCase(), lx, o.y + Math.sin(mid) * (R + 30) * k, hexToRgba(col, vis ? 0.9 : 0.3), 10, Math.cos(mid) > 0.1 ? 'left' : Math.cos(mid) < -0.1 ? 'right' : 'center', FONT_UI, true);
       }
       ctx.strokeStyle = `rgba(${STEEL},0.08)`;
@@ -573,6 +573,8 @@ export class GraphEngine {
         const p = this.project({ x: d.c.x * R * 0.78, y: d.c.y * R * 0.78, z: d.c.z * R * 0.78 });
         const s = this.toScreen(p.x, p.y);
         const col = domainColor(d.domain);
+        const hub = this.meta.hubId ? this.nodeMap.get(this.meta.hubId) : null;
+        if (hub && Math.hypot(hub.sx - s.x, hub.sy - s.y) < 80) continue;
         this.text(DOMAIN_META[d.domain].short.toUpperCase(), s.x, s.y - 16, hexToRgba(col, (this.isDomainVisible(d.domain) ? 0.95 : 0.3) * (0.4 + p.depth * 0.6)), 11, 'center', FONT_UI, true);
       }
     }
@@ -777,11 +779,16 @@ export class GraphEngine {
         align = this.view === 'circle' ? (dx >= 0 ? 'left' : 'right') : 'left';
         lx = this.view === 'circle' ? r.sx + (dx >= 0 ? s + 6 : -s - 6) : r.sx + s + 5;
         ly = r.sy + 3.5;
-      } else { lx = r.sx + s + 5; ly = r.sy + 3.5; align = 'left'; }
+      } else if (this.view === 'timeline') { lx = r.sx - 3; ly = r.sy - s - 5; align = 'left'; }
+      else { lx = r.sx + s + 5; ly = r.sy + 3.5; align = 'left'; }
       const x0 = align === 'center' ? lx - w / 2 : align === 'right' ? lx - w : lx;
       const box: [number, number, number, number] = [x0 - 2, ly - size, x0 + w + 2, ly + 3];
       if (!important && placed.some((p) => !(box[2] < p[0] || box[0] > p[2] || box[3] < p[1] || box[1] > p[3]))) continue;
       placed.push(box);
+      if (important && !hub) {
+        this.ctx.fillStyle = 'rgba(7,10,12,0.82)';
+        this.ctx.fillRect(box[0] - 2, box[1] - 1, box[2] - box[0] + 4, box[3] - box[1] + 2);
+      }
       const col = n.missing ? '#ff7a6a' : important ? '#e9f3f7' : hub ? AMBER : n.type === 'map-root' ? r.color : 'rgba(200,215,225,0.78)';
       this.text(text, lx, ly, col, size, align, font, hub || n.type === 'map-root', Math.min(1, a + 0.15), hub || n.type === 'map-root' ? 600 : 400);
     }

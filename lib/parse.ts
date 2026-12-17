@@ -227,7 +227,7 @@ export function buildWorkspace(files: RawFile[]): Workspace {
   const mdPaths = [...byPath.keys()];
   for (const r of routines) {
     const rid = `routine:${r.id}`;
-    const touched = new Set<string>();
+    const touched = new Set<Domain>();
     const link = (p: string, kind: EdgeKind) => {
       if (p.includes('*')) return;
       const targets = p.endsWith('/') ? mdPaths.filter((mp) => mp.startsWith(p)) : [p];
@@ -241,7 +241,7 @@ export function buildWorkspace(files: RawFile[]): Workspace {
     const runsFor = runs.filter((x) => x.routine === r.id);
     const last = runsFor[runsFor.length - 1];
     const lastMs = last ? Date.parse(last.at) : NaN;
-    const doms = [...touched].filter((d) => d !== 'core');
+    const doms = [...touched].filter((d) => d !== "core") as Domain[];
     const node: GNode = {
       id: rid,
       title: r.title,
@@ -342,7 +342,8 @@ export function appendQueueItems(content: string | undefined, items: Omit<QueueI
   let maxN = existing.reduce((m, it) => Math.max(m, parseInt(String(it.id).replace(/\D/g, ''), 10) || 0), 0);
   let added = 0;
   for (const it of items) {
-    const dupe = existing.some((e) => e.kind === it.kind && e.target === it.target && e.proposal === it.proposal && e.status === 'open');
+    const token = (q: { proposal: string }) => q.proposal.match(/\[\[[^\]]+\]\]/)?.[0] ?? '';
+    const dupe = existing.some((e) => e.status === 'open' && e.kind === it.kind && e.target === it.target && token(e) === token(it));
     if (dupe) continue;
     maxN += 1;
     seq.add(doc.createNode({ id: `q-${String(maxN).padStart(4, '0')}`, ...it }));

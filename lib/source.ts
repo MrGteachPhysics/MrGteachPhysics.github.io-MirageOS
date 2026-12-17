@@ -140,6 +140,11 @@ export function useWorkspace() {
   useEffect(() => {
     let alive = true;
     (async () => {
+      if (process.env.NEXT_PUBLIC_STATIC === '1') {
+        // Hosted copy: no server. Start on the sample; "open folder" reads a real one.
+        await adopt(sampleSource());
+        return;
+      }
       try {
         const d = await diskSource();
         if (alive) await adopt(d);
