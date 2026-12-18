@@ -219,10 +219,10 @@ select.field { color: var(--text); }
 .tt-to { width: auto; height: 26px; font-size: 11px; padding: 0 6px; }
 .tt-why { margin: 0; overflow-wrap: anywhere; }
 .tt-list { list-style: none; margin: 0; padding: 0; }
-.tt-row { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); opacity: 0.62; animation: stream-in 300ms var(--ease) both; animation-delay: calc(var(--i, 0) * 30ms); }
+.tt-row { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 7px 8px; border-bottom: 1px solid var(--line); opacity: 0.62; animation: stream-in 300ms var(--ease) both; animation-delay: calc(var(--i, 0) * 30ms); }
 .tt-row.fits { opacity: 1; }
-.tt-row.best { box-shadow: inset 2px 0 0 var(--emerald); padding-left: 8px; }
-.tt-row.used { box-shadow: inset 2px 0 0 var(--amber); padding-left: 8px; background: rgba(244, 183, 64, 0.05); }
+.tt-row.best { background: rgba(63, 224, 160, 0.06); }
+.tt-row.used { background: rgba(244, 183, 64, 0.08); }
 .tt-times { font-size: 13px; color: var(--text); }
 .tt-rides { display: flex; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
 .tt-ride { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
