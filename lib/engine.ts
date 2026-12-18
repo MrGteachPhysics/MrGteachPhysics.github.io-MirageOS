@@ -19,6 +19,9 @@ interface RNode {
   color: string;
   deg: number;
   alpha: number;
+  born: number; // reveal start (ms, performance clock); 0 = fully revealed
+  rv: number; // reveal progress 0–1, eased
+  ping: number; // change-ping start (ms); 0 = none
 }
 interface REdge { e: GEdge; s: RNode; t: RNode }
 
@@ -33,6 +36,15 @@ const STEEL = '150,178,196';
 const CYAN = '#4fd2ee';
 const AMBER = '#f4b740';
 const easeOutExpo = (t: number) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+const clamp01 = (t: number) => (t < 0 ? 0 : t > 1 ? 1 : t);
+
+// Motion timings (ms). Everything shares the exponential ease-out above.
+const REVEAL_MS = 280; // one node settling in
+const INTRO_DELAY = 100; // after the bezel has landed
+const INTRO_SPREAD = 560; // hub → outermost node stagger
+const LOCK_MS = 220; // selection reticle closing in
+const PING_MS = 900; // file-changed sonar ring
+const BULK_CHANGE = 12; // more changes than this = a new workspace, replay the intro
 
 export class GraphEngine {
   private ctx: CanvasRenderingContext2D;
@@ -53,6 +65,11 @@ export class GraphEngine {
   private tweenT0 = 0;
   private tweening = false;
   private readonly TWEEN_MS = 260;
+  private introT0 = 0;
+  private introMs = 0;
+  private busyUntil = 0; // keep rendering until this time even when idle
+  private selT0 = 0;
+  private selId: string | null = null;
 
   private yaw = 0.5;
   private pitch = -0.32;
@@ -110,13 +127,19 @@ export class GraphEngine {
       deg.set(e.source, (deg.get(e.source) ?? 0) + 1);
       deg.set(e.target, (deg.get(e.target) ?? 0) + 1);
     }
+    const now = performance.now();
+    let changes = 0;
     this.nodes = nodes.map((n) => {
       const old = prev.get(n.id);
+      const fresh = !old && prev.size > 0;
+      const changed = fresh || (!!old && (old.n.body !== n.body || old.n.title !== n.title || old.n.summary !== n.summary || !!old.n.missing !== !!n.missing));
+      if (changed) changes++;
       const d = deg.get(n.id) ?? 0;
       const base = n.id === 'claude-md' ? 13 : n.type === 'map-root' ? 9 : n.type === 'routine' ? 6.5 : n.type === 'log' ? 4.2 : 4.2 + Math.min(4, Math.sqrt(d) * 0.9);
       return {
         n, sx: old?.sx ?? 0, sy: old?.sy ?? 0, fx: old?.wx ?? 0, fy: old?.wy ?? 0, wx: old?.wx ?? 0, wy: old?.wy ?? 0,
         depth: 1, r: base, color: n.id === 'claude-md' ? AMBER : domainColor(n.domain), deg: d, alpha: old?.alpha ?? 1,
+        born: fresh && !this.reducedMotion ? now : 0, rv: fresh && !this.reducedMotion ? 0 : 1, ping: changed ? now : 0,
       };
     });
     this.nodeMap = new Map(this.nodes.map((r) => [r.n.id, r]));
@@ -124,9 +147,28 @@ export class GraphEngine {
       .map((e) => ({ e, s: this.nodeMap.get(e.source)!, t: this.nodeMap.get(e.target)! }))
       .filter((e) => e.s && e.t);
     const first = prev.size === 0;
+    const bulk = !first && changes > BULK_CHANGE;
     this.relayout(!first);
     if (first) this.fit(false);
+    if (first || bulk) {
+      // A new workspace is not a set of edits: no pings, replay the reveal instead.
+      for (const r of this.nodes) r.ping = 0;
+      this.startIntro(now);
+    } else if (changes) this.busyUntil = Math.max(this.busyUntil, now + PING_MS);
     this.recomputeFocus();
+  }
+
+  /** Nodes settle in outward from the hub, guides fade up behind them. */
+  private startIntro(now: number) {
+    if (this.reducedMotion) { for (const r of this.nodes) { r.born = 0; r.rv = 1; } this.introMs = 0; return; }
+    const hub = this.meta.hubId ? this.nodeMap.get(this.meta.hubId) : null;
+    const o = hub ? this.target(hub) : { x: 0, y: 0 };
+    let maxD = 1;
+    const dist = this.nodes.map((r) => { const t = this.target(r); const d = Math.hypot(t.x - o.x, t.y - o.y); maxD = Math.max(maxD, d); return d; });
+    this.nodes.forEach((r, i) => { r.born = now + INTRO_DELAY + (dist[i] / maxD) * INTRO_SPREAD; r.rv = 0; });
+    this.introT0 = now;
+    this.introMs = INTRO_DELAY + INTRO_SPREAD + REVEAL_MS;
+    this.busyUntil = Math.max(this.busyUntil, now + this.introMs);
   }
 
   setView(v: ViewName) {
@@ -156,7 +198,15 @@ export class GraphEngine {
 
   setFilter(visible: Set<string> | null) { this.visible = visible; this.invalidate(); }
   setMatches(m: Set<string> | null) { this.matches = m; this.invalidate(); }
-  setSelection(sel: Selection) { this.selection = sel; this.recomputeFocus(); this.invalidate(); }
+  setSelection(sel: Selection) {
+    const id = sel?.kind === 'node' ? sel.id : null;
+    if (id && id !== this.selId && !this.reducedMotion) {
+      this.selT0 = performance.now();
+      this.busyUntil = Math.max(this.busyUntil, this.selT0 + LOCK_MS);
+    }
+    this.selId = id;
+    this.selection = sel; this.recomputeFocus(); this.invalidate();
+  }
   setLabels(b: boolean) { this.labels = b; this.invalidate(); }
   setMotion(b: boolean) { this.motion = b; this.invalidate(); }
 
@@ -375,9 +425,10 @@ export class GraphEngine {
     if (this.destroyed) return;
     this.raf = requestAnimationFrame(this.loop);
     const live = this.motion && !this.reducedMotion;
-    if (!this.dirty && !this.tweening && !this.camTo && !live) return;
+    const now = performance.now();
+    if (!this.dirty && !this.tweening && !this.camTo && !live && now > this.busyUntil) return;
     this.dirty = false;
-    this.frame(performance.now());
+    this.frame(now);
   };
 
   private frame(now: number) {
@@ -403,6 +454,10 @@ export class GraphEngine {
       r.wx = r.fx + (t.x - r.fx) * e;
       r.wy = r.fy + (t.y - r.fy) * e;
       r.depth = this.view === 'orbit' ? t.depth : 1;
+      if (r.born) {
+        const p = (now - r.born) / REVEAL_MS;
+        if (p >= 1) { r.born = 0; r.rv = 1; } else r.rv = easeOutExpo(clamp01(p));
+      }
       const s = this.toScreen(r.wx, r.wy);
       r.sx = s.x; r.sy = s.y;
       const want = this.isVisible(r.n.id) ? 1 : 0.06;
@@ -415,7 +470,8 @@ export class GraphEngine {
   private screenR(r: RNode) {
     const z = Math.max(0.7, Math.min(1.7, Math.sqrt(this.cam.k)));
     const d = this.view === 'orbit' ? 0.7 + r.depth * 0.5 : 1;
-    return r.r * z * d;
+    // Revealing nodes grow from 60%, never from nothing.
+    return r.r * z * d * (0.6 + 0.4 * r.rv);
   }
 
   /* ---------------- drawing ---------------- */
@@ -427,25 +483,29 @@ export class GraphEngine {
     this.reserved = [];
     const time = this.motion && !this.reducedMotion ? now / 1000 : 0;
 
-    this.drawGuides(time);
-    this.drawHubArcs(time);
-    this.drawEdges();
+    const intro = this.introMs && now < this.introT0 + this.introMs ? easeOutExpo(clamp01((now - this.introT0) / this.introMs)) : 1;
+    ctx.globalAlpha = intro;
+    this.drawGuides(time, intro);
+    this.drawHubArcs(time, intro);
+    ctx.globalAlpha = 1;
+    this.drawEdges(time);
     const order = this.view === 'orbit' ? [...this.nodes].sort((a, b) => a.depth - b.depth) : this.nodes;
     for (const r of order) this.drawNode(r);
+    this.drawPings(now);
     this.drawLabels(order);
-    this.drawSelection(time);
+    this.drawSelection(time, now);
     this.drawTooltip();
   }
 
   private nodeAlpha(r: RNode) {
-    let a = r.alpha;
+    let a = r.alpha * r.rv;
     if (this.focusSet && !this.focusSet.has(r.n.id)) a *= 0.2;
     if (this.matches && !this.matches.has(r.n.id)) a *= 0.25;
     if (this.view === 'orbit') a *= 0.35 + r.depth * 0.65;
     return a;
   }
 
-  private drawGuides(time: number) {
+  private drawGuides(time: number, intro: number) {
     const { ctx, meta } = this;
     const k = this.cam.k;
     const o = this.toScreen(0, 0);
@@ -456,7 +516,7 @@ export class GraphEngine {
       for (const ring of meta.rings) {
         ctx.strokeStyle = `rgba(${STEEL},0.11)`;
         ctx.setLineDash(ring.type === 'routine' ? [2, 5] : []);
-        ctx.beginPath(); ctx.arc(o.x, o.y, ring.r * k, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(o.x, o.y, ring.r * k, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * intro); ctx.stroke();
         this.text(ring.type.toUpperCase(), o.x, o.y - ring.r * k + 3, `rgba(${STEEL},0.6)`, 9, 'center', FONT_MONO);
       }
       ctx.setLineDash([]);
@@ -476,6 +536,7 @@ export class GraphEngine {
         const mid = (s.a0 + s.a1) / 2;
         this.text(DOMAIN_META[s.domain].short.toUpperCase(), o.x + Math.cos(mid) * (r1 + 34) * k, o.y + Math.sin(mid) * (r1 + 34) * k, hexToRgba(col, this.isDomainVisible(s.domain) ? 0.95 : 0.3), 11, 'center', FONT_UI, true);
       }
+      if (time) this.drawSweep(o.x, o.y, r0 * k, (r1 + 14) * k, time);
     } else if (meta.sectors && meta.sectorR) {
       const R = meta.sectorR[0];
       for (const s of meta.sectors) {
@@ -545,8 +606,10 @@ export class GraphEngine {
       const tx = this.toScreen(tl.today, 0).x;
       ctx.strokeStyle = hexToRgba(AMBER, 0.75);
       ctx.setLineDash([4, 4]);
+      ctx.lineDashOffset = -time * 8; // the present keeps moving
       ctx.beginPath(); ctx.moveTo(tx, topY - 6); ctx.lineTo(tx, axisY); ctx.stroke();
       ctx.setLineDash([]);
+      ctx.lineDashOffset = 0;
       this.text('NOW', tx, topY - 12, AMBER, 10, 'center', FONT_UI, true);
     }
 
@@ -583,7 +646,24 @@ export class GraphEngine {
         this.text(DOMAIN_META[d.domain].short.toUpperCase(), s.x, s.y - 16, hexToRgba(col, (this.isDomainVisible(d.domain) ? 0.95 : 0.3) * (0.4 + p.depth * 0.6)), 11, 'center', FONT_UI, true);
       }
     }
-    void time;
+    ctx.restore();
+  }
+
+  /** RINGS only: a slow scan arm over the domain sectors, one turn per 8s. */
+  private drawSweep(x: number, y: number, rIn: number, rOut: number, time: number) {
+    const { ctx } = this;
+    const a = -Math.PI / 2 + ((time % 8) / 8) * Math.PI * 2;
+    const TRAIL = 14;
+    ctx.save();
+    ctx.lineWidth = 1;
+    for (let i = TRAIL; i >= 0; i--) {
+      const ang = a - i * 0.025;
+      ctx.strokeStyle = hexToRgba(CYAN, i === 0 ? 0.32 : 0.07 * (1 - i / TRAIL));
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(ang) * rIn, y + Math.sin(ang) * rIn);
+      ctx.lineTo(x + Math.cos(ang) * rOut, y + Math.sin(ang) * rOut);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -593,11 +673,13 @@ export class GraphEngine {
     return false;
   }
 
-  private drawHubArcs(time: number) {
+  private drawHubArcs(time: number, intro: number) {
     const hub = this.meta.hubId ? this.nodeMap.get(this.meta.hubId) : null;
     if (!hub) return;
     const { ctx } = this;
-    const z = Math.max(0.7, Math.min(1.6, Math.sqrt(this.cam.k)));
+    // During the intro the rings open out from 70% while the arcs spin up.
+    const z = Math.max(0.7, Math.min(1.6, Math.sqrt(this.cam.k))) * (0.7 + 0.3 * intro);
+    time -= (1 - intro) * 1.6;
     const x = hub.sx, y = hub.sy;
     ctx.save();
     ctx.lineCap = 'butt';
@@ -648,7 +730,7 @@ export class GraphEngine {
     return [[a.sx, a.sy], [b.sx, b.sy]];
   }
 
-  private drawEdges() {
+  private drawEdges(time: number) {
     const { ctx } = this;
     ctx.save();
     const hl = this.focusEdges;
@@ -657,13 +739,14 @@ export class GraphEngine {
       for (const ed of this.edges) {
         const on = !!hl?.has(ed.e.id);
         if ((pass === 1) !== on) continue;
-        const vis = Math.min(ed.s.alpha, ed.t.alpha);
+        const rv = Math.min(ed.s.rv, ed.t.rv);
+        const vis = Math.min(ed.s.alpha, ed.t.alpha) * rv;
         if (vis < 0.08 && !on) continue;
         let alpha: number;
         let color: string;
         if (on) {
           color = ed.e.kind === 'broken' ? '#ff5a4a' : ed.s.n.id === this.meta.hubId ? CYAN : ed.s.color;
-          alpha = 0.95;
+          alpha = 0.95 * rv;
           ctx.lineWidth = 1.6;
         } else {
           color = ed.e.kind === 'broken' ? '#ff5a4a' : '';
@@ -692,11 +775,70 @@ export class GraphEngine {
           ctx.lineTo(px, py);
           ctx.lineTo(px - Math.cos(ang + 0.5) * 6, py - Math.sin(ang + 0.5) * 6);
           ctx.stroke();
+          // Signal packet travelling source → target: shows which way the dependency runs.
+          if (time) this.drawPacket(pts, time, color);
         }
       }
     }
     ctx.setLineDash([]);
     ctx.restore();
+  }
+
+  private drawPacket(pts: [number, number][], time: number, color: string) {
+    let len = 0;
+    for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    if (len < 30) return;
+    const SPEED = 140, SEG = 9; // px/s, packet length
+    const d0 = ((time * SPEED) % (len + 40)) - 20;
+    const at = (d: number): [number, number] => {
+      d = Math.max(0, Math.min(len, d));
+      for (let i = 1; i < pts.length; i++) {
+        const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+        if (d <= l || i === pts.length - 1) { const t = l ? d / l : 0; return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t]; }
+        d -= l;
+      }
+      return pts[pts.length - 1];
+    };
+    if (d0 + SEG < 0 || d0 > len) return;
+    const a = at(d0), b = at(d0 + SEG);
+    const { ctx } = this;
+    ctx.save();
+    ctx.setLineDash([]);
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = hexToRgba(color, 0.35);
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = '#e9f3f7';
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    ctx.restore();
+  }
+
+  /** A file changed on disk: two sonar rings off the node, then gone. */
+  private drawPings(now: number) {
+    const { ctx } = this;
+    for (const r of this.nodes) {
+      if (!r.ping) continue;
+      const p = (now - r.ping) / PING_MS;
+      if (p >= 1) { r.ping = 0; continue; }
+      if (r.alpha < 0.5) continue;
+      const s = this.screenR(r);
+      ctx.save();
+      ctx.lineWidth = 1.25;
+      if (this.reducedMotion || !this.motion) {
+        // Gentle variant: a still ring that fades, no movement.
+        ctx.strokeStyle = hexToRgba(AMBER, 0.85 * (1 - p));
+        ctx.beginPath(); ctx.arc(r.sx, r.sy, s + 8, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        for (const lag of [0, 0.18]) {
+          const q = clamp01((p - lag) / (1 - lag));
+          if (q <= 0) continue;
+          ctx.strokeStyle = hexToRgba(AMBER, 0.9 * (1 - q));
+          ctx.beginPath(); ctx.arc(r.sx, r.sy, s + 3 + easeOutExpo(q) * 26, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
   }
 
   private drawNode(r: RNode) {
@@ -811,15 +953,18 @@ export class GraphEngine {
     return 10 + r.deg;
   }
 
-  private drawSelection(time: number) {
+  private drawSelection(time: number, now: number) {
     const sel = this.selection;
     if (!sel || sel.kind !== 'node') return;
     const r = this.nodeMap.get(sel.id);
     if (!r) return;
     const { ctx } = this;
-    const s = this.screenR(r) + 7 + (this.motion && !this.reducedMotion ? Math.sin(time * 4) * 1.2 : 0);
+    // Lock-on: brackets close in from wide and faint, then breathe.
+    const lock = this.reducedMotion ? 1 : easeOutExpo(clamp01((now - this.selT0) / LOCK_MS));
+    const s = this.screenR(r) + 7 + (1 - lock) * 18 + (this.motion && !this.reducedMotion ? Math.sin(time * 4) * 1.2 : 0);
     const L = 5;
     ctx.save();
+    ctx.globalAlpha = 0.35 + 0.65 * lock;
     ctx.strokeStyle = '#e9f3f7';
     ctx.lineWidth = 1.5;
     for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
@@ -866,7 +1011,7 @@ export class GraphEngine {
   private text(t: string, x: number, y: number, color: string, size: number, align: CanvasTextAlign, font: string, caps = false, alpha = 1, weight = 500) {
     const { ctx } = this;
     ctx.save();
-    ctx.globalAlpha = alpha;
+    ctx.globalAlpha *= alpha;
     ctx.font = `${weight} ${size}px ${font}`;
     if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = caps ? '0.12em' : '0px';
     ctx.textAlign = align;

@@ -8,6 +8,9 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   devIndicators: false,
+  // The README sends people to http://127.0.0.1:3333; the dev server only trusts
+  // "localhost" by default and would block its own scripts on that address.
+  allowedDevOrigins: ['127.0.0.1'],
   ...(isStatic ? { output: 'export', basePath, images: { unoptimized: true }, trailingSlash: true } : {}),
   env: { NEXT_PUBLIC_STATIC: isStatic ? '1' : '' },
 };

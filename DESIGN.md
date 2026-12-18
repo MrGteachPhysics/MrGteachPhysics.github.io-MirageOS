@@ -111,7 +111,7 @@ components:
 
 SHADOW is an instrument over a real folder, not a dashboard of cards. One canvas carries the whole workspace. Everything around it (top HUD, filter strip, dock, command line) is a thin bezel of 1px hairlines on an obsidian ground, so the graph is the brightest thing on screen. Color is telemetry: it appears only where it says something, such as a domain, a state or the current selection.
 
-The ground has texture without decoration: a hex lattice at about 5% opacity and faint 3px scanlines over flat obsidian. Labels are squared-off caps from Chakra Petch; every number, path, id and timestamp is JetBrains Mono with tabular, slashed-zero figures. Motion is mechanical and brief: views morph in 260ms with an exponential ease-out, the hub's arc rings turn slowly, and nothing bounces.
+The ground has texture without decoration: a hex lattice at about 5% opacity and faint 3px scanlines over flat obsidian. Labels are squared-off caps from Chakra Petch; every number, path, id and timestamp is JetBrains Mono with tabular, slashed-zero figures. Motion is mechanical and brief: views morph in 260ms with an exponential ease-out, the hub's arc rings turn slowly, and nothing bounces. Every motion has a job: the opening reveal fans nodes out from the hub once per load, the selection reticle locks on in 220ms, a packet runs along highlighted links to show which way each dependency points, and a node that changed on disk sends out an amber sonar ping. A scan arm sweeps the RINGS view and the timeline's NOW line marches, both only while the motion toggle is on.
 
 The owner's brief rejects generic SaaS cards, rounded pastel badges, bouncy drop shadows and purple/indigo gradients.
 
@@ -226,6 +226,8 @@ Every corner is square (0px radius). The one shaped silhouette is a 9px chamfer 
 - **Do** use amber only for "active/now" and cyan only for "action/focus".
 - **Do** separate layers with hairlines (#1b2831 for structure, #27414e for controls) and tonal steps.
 - **Do** keep view morphs and camera moves at 260–320ms with an exponential ease-out, and stop them when *reduce motion* is set.
+- **Do** give every animation a job (reveal, lock-on, direction, change). Ambient loops stop with the motion toggle. Keyboard-driven UI (dock tabs, command bar, view keys) never animates, and the bezel entrance plays only on first paint.
+- **Do** keep a still, fading version of change pings under *reduce motion*: they carry information, the movement doesn't.
 - **Do** write every change to a file. The UI never holds state that the folder doesn't.
 
 ### Don't:

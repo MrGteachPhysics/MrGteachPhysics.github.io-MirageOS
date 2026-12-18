@@ -47,6 +47,9 @@ export default function Shadow() {
   const [dock, setDock] = useState<DockTab | null>('inspect');
   const [labels, setLabels] = useState(true);
   const [motion, setMotion] = useState(true);
+  // First paint only: the bezel lands once, then the class goes so later dock toggles stay instant.
+  const [intro, setIntro] = useState(true);
+  useEffect(() => { const t = setTimeout(() => setIntro(false), 700); return () => clearTimeout(t); }, []);
   const [reduced, setReduced] = useState(false);
   const [filePath, setFilePath] = useState<string | null>(null);
   const [routineOpen, setRoutineOpen] = useState<string | null>(null);
@@ -377,7 +380,7 @@ export default function Shadow() {
   const time = !now ? '--:--:--' : `${String(clock.getHours()).padStart(2, '0')}:${String(clock.getMinutes()).padStart(2, '0')}:${String(clock.getSeconds()).padStart(2, '0')}`;
 
   return (
-    <div className={`shell${dock ? '' : ' dock-closed'}`}>
+    <div className={`shell${dock ? '' : ' dock-closed'}${intro ? ' intro' : ''}`}>
       {/* ================= TOP HUD ================= */}
       <header className="topbar">
         <div className="brand" aria-label="SHADOW AI OS">
@@ -395,10 +398,10 @@ export default function Shadow() {
         <div className="counters mono" aria-live="polite">
           {counts ? (
             <>
-              <span><b>{counts.files}</b> files</span>
-              <span><b>{counts.links}</b> links</span>
-              <span><b>{counts.routines}</b> routines</span>
-              <span><b>{counts.runs}</b> runs</span>
+              <span><Count v={counts.files} /> files</span>
+              <span><Count v={counts.links} /> links</span>
+              <span><Count v={counts.routines} /> routines</span>
+              <span><Count v={counts.runs} /> runs</span>
             </>
           ) : <span className="dim">reading workspace…</span>}
         </div>
@@ -561,4 +564,17 @@ export default function Shadow() {
       </footer>
     </div>
   );
+}
+
+/** A HUD counter that flashes amber when its value changes (a file was added, a run logged). */
+function Count({ v }: { v: number }) {
+  const ref = useRef<HTMLElement>(null);
+  const prev = useRef(v);
+  useEffect(() => {
+    if (prev.current === v) return;
+    prev.current = v;
+    // Color only, no movement, so it stays on under reduced motion. Retargets if it fires again.
+    ref.current?.animate([{ color: 'var(--amber)' }, { color: 'var(--text)' }], { duration: 900, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+  }, [v]);
+  return <b ref={ref}>{v}</b>;
 }
