@@ -6,7 +6,7 @@ import { useWorkspace, folderPickerSupported, type SourceKind } from '@/lib/sour
 import { DOMAINS, NODE_TYPES, VIEWS, type Domain, type FilterDomain, type NodeType, type ViewName, type Workspace } from '@/lib/types';
 import { DOMAIN_META, domainColor } from '@/lib/domains';
 import { appendQueueItems, appendRun, localStamp, mapCheck, noteTemplate, QUEUE_PATH, RUNS_PATH, setFrontmatterKey, setQueueStatus, slugify } from '@/lib/parse';
-import { COMMANDS, isCommand, parseCommand, type Command } from '@/lib/commands';
+import { COMMANDS, isCommand, parseCommand, stripSlash, type Command } from '@/lib/commands';
 import { rel } from '@/lib/time';
 import { Inspector } from './Inspector';
 import { PulsePanel } from './PulsePanel';
@@ -310,7 +310,7 @@ export default function Shadow() {
   }, [cmd, run, ws, actions, flash]);
 
   const suggestions = useMemo(() => {
-    const t = cmd.trim().toLowerCase();
+    const t = stripSlash(cmd).toLowerCase();
     if (!t) return [];
     const out: { label: string; hint: string; fill: string }[] = [];
     const [head, ...rest] = t.split(/\s+/);

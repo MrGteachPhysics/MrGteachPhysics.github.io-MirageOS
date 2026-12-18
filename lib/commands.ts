@@ -38,13 +38,16 @@ const DOMAIN_ALIASES: Record<string, FilterDomain> = { physics: 'physics-math', 
 
 export const COMMAND_WORDS = ['view', 'focus', 'type', 'open', 'find', 'new', 'link', 'run', 'source', 'labels', 'motion', 'dock', 'fit', 'clear', 'help', 'trip', 'route', 'schedule', 'ret', 'mission', 'transit', 'dispatch', ...VIEWS];
 
+/** A leading "/" is how the bar is opened, not part of the command: "/trip …" means "trip …". */
+export const stripSlash = (text: string) => text.trim().replace(/^\/+\s*/, '');
+
 export function isCommand(text: string) {
-  const w = text.trim().split(/\s+/)[0]?.toLowerCase();
+  const w = stripSlash(text).split(/\s+/)[0]?.toLowerCase();
   return !!w && COMMAND_WORDS.includes(w);
 }
 
 export function parseCommand(input: string): Command | null {
-  const text = input.trim();
+  const text = stripSlash(input);
   if (!text) return null;
   const [head, ...rest] = text.split(/\s+/);
   const cmd = head.toLowerCase();
