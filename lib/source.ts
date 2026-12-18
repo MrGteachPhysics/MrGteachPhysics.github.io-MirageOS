@@ -157,17 +157,31 @@ export function useWorkspace() {
     return () => { alive = false; };
   }, [adopt]);
 
+  // One reload at a time. A reload asked for while one runs (two writes in a row) queues one more
+  // pass and waits for it, so every write is read back. The signature is taken before reading, so a
+  // change that lands mid-read is still seen by the next poll.
+  const running = useRef<Promise<void> | null>(null);
+  const again = useRef(false);
   const reload = useCallback(async () => {
-    if (!source || busy.current) return;
-    busy.current = true;
-    try {
-      const f = await source.load();
-      sigRef.current = await source.signature();
-      setFiles(f);
-      setLastSync(Date.now());
-    } finally {
-      busy.current = false;
-    }
+    if (!source) return;
+    if (running.current) { again.current = true; return running.current; }
+    running.current = (async () => {
+      busy.current = true;
+      try {
+        do {
+          again.current = false;
+          const sig = await source.signature();
+          const f = await source.load();
+          sigRef.current = sig;
+          setFiles(f);
+          setLastSync(Date.now());
+        } while (again.current);
+      } finally {
+        busy.current = false;
+        running.current = null;
+      }
+    })();
+    return running.current;
   }, [source]);
 
   // Live: poll the cheap signature, re-read only when something changed on disk.

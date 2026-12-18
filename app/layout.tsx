@@ -6,6 +6,7 @@ import '@fontsource/chakra-petch/500.css';
 import '@fontsource/chakra-petch/600.css';
 import '@fontsource/chakra-petch/700.css';
 import './globals.css';
+import './mission.css';
 
 export const metadata: Metadata = {
   title: 'SHADOW // AI OS',

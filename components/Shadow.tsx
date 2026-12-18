@@ -1,4 +1,5 @@
 'use client';
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GraphEngine, type Selection } from '@/lib/engine';
 import { useWorkspace, folderPickerSupported, type SourceKind } from '@/lib/source';
@@ -10,7 +11,11 @@ import { rel } from '@/lib/time';
 import { Inspector } from './Inspector';
 import { PulsePanel } from './PulsePanel';
 import { FilesPanel } from './FilesPanel';
-import { IconClose, IconDisk, IconDock, IconFiles, IconFit, IconInspect, IconLabels, IconMark, IconMotion, IconPulse, IconSearch } from './Icons';
+import { IconClose, IconDisk, IconDock, IconFiles, IconFit, IconInspect, IconLabels, IconMark, IconMission, IconMotion, IconPulse, IconSearch } from './Icons';
+import type { MissionRequest } from './mission/Mission';
+
+// MISSION // TRANSIT loads on first open, in its own bundle.
+const Mission = dynamic(() => import('./mission/Mission'));
 
 export interface Actions {
   select(id: string | null): void;
@@ -40,6 +45,16 @@ export default function Shadow() {
   const searchRef = useRef<HTMLInputElement>(null);
 
   const [view, setView] = useState<ViewName>('rings');
+  // MISSION is a module over the stage, not a graph layout: the graph keeps its view underneath.
+  const [mission, setMission] = useState(false);
+  const [missionMounted, setMissionMounted] = useState(false);
+  const [missionReq, setMissionReq] = useState<MissionRequest | null>(null);
+  const openMission = useCallback((kind: MissionRequest['kind'] = 'open', text = '') => {
+    setMission(true);
+    setMissionMounted(true);
+    setMissionReq((r) => ({ n: (r?.n ?? 0) + 1, kind, text }));
+  }, []);
+  const showView = useCallback((v: ViewName) => { setView(v); setMission(false); }, []);
   const [domains, setDomains] = useState<Set<FilterDomain>>(new Set());
   const [types, setTypes] = useState<Set<NodeType>>(new Set());
   const [search, setSearch] = useState('');
@@ -98,7 +113,8 @@ export default function Shadow() {
   useEffect(() => { if (ws) engineRef.current?.setData(ws.nodes, ws.edges); }, [ws]);
   useEffect(() => { engineRef.current?.setView(view); }, [view]);
   useEffect(() => { engineRef.current?.setLabels(labels); }, [labels]);
-  useEffect(() => { const e = engineRef.current; if (e) { e.reducedMotion = reduced; e.setMotion(motion); } }, [motion, reduced]);
+  // The graph's ambient loop stops while MISSION covers it.
+  useEffect(() => { const e = engineRef.current; if (e) { e.reducedMotion = reduced; e.setMotion(motion && !mission); } }, [motion, reduced, mission]);
   useEffect(() => { engineRef.current?.setSelection(selection); }, [selection]);
 
   const visible = useMemo(() => {
@@ -225,7 +241,7 @@ export default function Shadow() {
   const run = useCallback(async (c: Command) => {
     const eng = engineRef.current;
     switch (c.kind) {
-      case 'view': setView(c.view); return flash(`view → ${VIEW_LABEL[c.view]}`);
+      case 'view': showView(c.view); return flash(`view → ${VIEW_LABEL[c.view]}`);
       case 'focus':
         if (c.domain === 'all') setDomains(new Set());
         else setDomains((d) => new Set(d).add(c.domain as FilterDomain));
@@ -267,8 +283,13 @@ export default function Shadow() {
         return flash('cleared filters, search and selection');
       case 'help': setHelp((h) => !h); return;
       case 'error': return flash(c.message, 'err');
+      case 'mission':
+        openMission(c.sub, c.text);
+        if (c.sub === 'open') flash('MISSION // TRANSIT');
+        if (c.sub === 'ret') flash(c.text ? `searching RET stops for "${c.text}"` : 'refreshing live RET departures');
+        return;
     }
-  }, [W, ws, actions, flash, resolveTarget]);
+  }, [W, ws, actions, flash, resolveTarget, openMission, showView]);
 
   const submitCmd = useCallback(() => {
     const text = cmd.trim();
@@ -333,12 +354,14 @@ export default function Shadow() {
       if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'Escape') {
         if (help) setHelp(false);
+        else if (mission) setMission(false);
         else if (selection) setSelection(null);
         else if (search || domains.size || types.size) { setSearch(''); setDomains(new Set()); setTypes(new Set()); }
         return;
       }
       const vi = '123456'.indexOf(e.key);
-      if (vi >= 0) { setView(VIEWS[vi]); return; }
+      if (vi >= 0) { showView(VIEWS[vi]); return; }
+      if (e.key === '7') { if (mission) setMission(false); else openMission(); return; }
       const k = e.key.toLowerCase();
       if (k === 'l') setLabels((v) => !v);
       else if (k === 'm') setMotion((v) => !v);
@@ -353,7 +376,7 @@ export default function Shadow() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [help, selection, search, domains, types]);
+  }, [help, selection, search, domains, types, mission, showView, openMission]);
 
   // Refit when the dock opens/closes (stage width changes).
   useEffect(() => { const t = setTimeout(() => engineRef.current?.fit(), 60); return () => clearTimeout(t); }, [dock === null]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -390,11 +413,15 @@ export default function Shadow() {
         </div>
         <nav className="views" aria-label="Views">
           {VIEWS.map((v, i) => (
-            <button key={v} type="button" className={`view-tab${view === v ? ' on' : ''}`} aria-pressed={view === v} onClick={() => setView(v)} title={`${VIEW_LABEL[v]} (${i + 1})`}>
+            <button key={v} type="button" className={`view-tab${view === v && !mission ? ' on' : ''}`} aria-pressed={view === v && !mission} onClick={() => showView(v)} title={`${VIEW_LABEL[v]} (${i + 1})`}>
               {VIEW_LABEL[v]}<span className="kbd-hint">{i + 1}</span>
             </button>
           ))}
         </nav>
+        {/* Outside the scrolling tab strip, so it is never squeezed off-screen. */}
+        <button type="button" className={`view-tab view-tab-mission${mission ? ' on' : ''}`} aria-pressed={mission} onClick={() => (mission ? setMission(false) : openMission())} title="MISSION // TRANSIT: departure scheduler and live RET board (7)">
+          <IconMission size={13} /> MISSION<span className="kbd-hint">7</span>
+        </button>
         <div className="counters mono" aria-live="polite">
           {counts ? (
             <>
@@ -423,10 +450,10 @@ export default function Shadow() {
       </header>
 
       {/* ================= STAGE ================= */}
-      <main className="stage">
+      <main className={`stage${mission ? ' mission-on' : ''}`}>
         <canvas ref={canvasRef} className="graph" aria-label={`Workspace graph, ${VIEW_LABEL[view]} view. Use the command bar or the search field to select nodes.`} />
 
-        <div className="filters" role="toolbar" aria-label="Filters">
+        <div className="filters" role="toolbar" aria-label="Filters" hidden={mission}>
           <div className="chip-row">
             <button type="button" className={`chip${!domains.size ? ' on' : ''}`} aria-pressed={!domains.size} onClick={() => setDomains(new Set())}>
               all areas <span className="chip-n">{counts?.total ?? 0}</span>
@@ -466,7 +493,7 @@ export default function Shadow() {
           </div>
         </div>
 
-        <div className="readout mono" aria-hidden>
+        <div className="readout mono" aria-hidden hidden={mission}>
           <span>VIEW // {VIEW_LABEL[view]}</span>
           <span>{visible ? `${visible.size} / ${counts?.total ?? 0}` : counts?.total ?? 0} NODES</span>
           {view === 'orbit' && <span className="dim">DRAG TO ORBIT · SHIFT-DRAG TO PAN</span>}
@@ -476,6 +503,13 @@ export default function Shadow() {
         {W.state === 'connecting' && !ws && (
           <div className="boot mono" role="status">
             <span className="boot-bar" /> MOUNTING WORKSPACE…
+          </div>
+        )}
+
+        {missionMounted && ws && (
+          <div className="mission-layer" hidden={!mission}>
+            <Mission active={mission} files={ws.files} fileMap={W.fileMap} write={W.write} writable={!!source?.writable} persistent={!!source?.persistent}
+              flash={flash} motion={motion && !reduced} now={now} request={missionReq} />
           </div>
         )}
 
@@ -492,7 +526,7 @@ export default function Shadow() {
             </table>
             <div className="help-head"><span>KEYS</span></div>
             <p className="mono small keys">
-              <kbd>/</kbd> command · <kbd>⌘K</kbd> search · <kbd>1</kbd>–<kbd>6</kbd> views · <kbd>L</kbd> labels · <kbd>M</kbd> motion · <kbd>F</kbd> fit · <kbd>I</kbd> inspect · <kbd>P</kbd> pulse · <kbd>E</kbd> files · <kbd>]</kbd> dock · <kbd>+</kbd>/<kbd>−</kbd> zoom · <kbd>ESC</kbd> clear
+              <kbd>/</kbd> command · <kbd>⌘K</kbd> search · <kbd>1</kbd>–<kbd>6</kbd> views · <kbd>7</kbd> mission · <kbd>L</kbd> labels · <kbd>M</kbd> motion · <kbd>F</kbd> fit · <kbd>I</kbd> inspect · <kbd>P</kbd> pulse · <kbd>E</kbd> files · <kbd>]</kbd> dock · <kbd>+</kbd>/<kbd>−</kbd> zoom · <kbd>ESC</kbd> clear
             </p>
           </div>
         )}
@@ -525,7 +559,7 @@ export default function Shadow() {
             ref={cmdRef}
             className="cmd-input mono"
             value={cmd}
-            placeholder="/ to command · try: focus physics · view orbit · open routines · new training Guard passing"
+            placeholder="/ to command · try: trip to Cologne tomorrow, leave by 06:55, bus then metro to Leuvehaven · ret · view orbit"
             aria-label="Command"
             aria-autocomplete="list"
             spellCheck={false}

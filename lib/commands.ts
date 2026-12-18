@@ -14,6 +14,7 @@ export type Command =
   | { kind: 'fit' }
   | { kind: 'clear' }
   | { kind: 'help' }
+  | { kind: 'mission'; sub: 'trip' | 'ret' | 'open'; text: string }
   | { kind: 'error'; message: string };
 
 export const COMMANDS: { usage: string; about: string }[] = [
@@ -26,13 +27,16 @@ export const COMMANDS: { usage: string; about: string }[] = [
   { usage: 'link <from-id> <to-id>', about: 'add a frontmatter link' },
   { usage: 'run map-check', about: 'run the built-in nightly check now' },
   { usage: 'source <disk|folder|sample>', about: 'switch where files come from' },
+  { usage: 'trip <brief>', about: 'plan a departure from plain text · also route / schedule' },
+  { usage: 'ret [stop name]', about: 'live RET departures · a name finds and saves that stop' },
+  { usage: 'mission', about: 'open MISSION // TRANSIT · key 7' },
   { usage: 'labels · motion · dock · fit · clear · help', about: 'toggles and resets' },
 ];
 
 const VIEW_ALIASES: Record<string, ViewName> = { '3d': 'orbit', 'orbit': 'orbit', '3d-orbit': 'orbit', ring: 'rings', graph: 'links', time: 'timeline', area: 'areas' };
 const DOMAIN_ALIASES: Record<string, FilterDomain> = { physics: 'physics-math', math: 'physics-math', eng: 'engineering', ops: 'systems', train: 'training', art: 'creative', know: 'knowledge' };
 
-export const COMMAND_WORDS = ['view', 'focus', 'type', 'open', 'find', 'new', 'link', 'run', 'source', 'labels', 'motion', 'dock', 'fit', 'clear', 'help', ...VIEWS];
+export const COMMAND_WORDS = ['view', 'focus', 'type', 'open', 'find', 'new', 'link', 'run', 'source', 'labels', 'motion', 'dock', 'fit', 'clear', 'help', 'trip', 'route', 'schedule', 'ret', 'mission', 'transit', 'dispatch', ...VIEWS];
 
 export function isCommand(text: string) {
   const w = text.trim().split(/\s+/)[0]?.toLowerCase();
@@ -49,6 +53,7 @@ export function parseCommand(input: string): Command | null {
   if ((VIEWS as readonly string[]).includes(cmd)) return { kind: 'view', view: cmd as ViewName };
   switch (cmd) {
     case 'view': {
+      if (['mission', 'transit', 'dispatch'].includes(a0)) return { kind: 'mission', sub: 'open', text: '' };
       const v = (VIEWS as readonly string[]).includes(a0) ? (a0 as ViewName) : VIEW_ALIASES[a0];
       return v ? { kind: 'view', view: v } : { kind: 'error', message: `unknown view "${a0}". Try: ${VIEWS.join(' ')}` };
     }
@@ -84,6 +89,10 @@ export function parseCommand(input: string): Command | null {
     case 'fit': return { kind: 'fit' };
     case 'clear': return { kind: 'clear' };
     case 'help': case '?': return { kind: 'help' };
+    case 'trip': case 'route': case 'schedule':
+      return arg.trim() ? { kind: 'mission', sub: 'trip', text: arg.trim() } : { kind: 'mission', sub: 'open', text: '' };
+    case 'ret': return { kind: 'mission', sub: 'ret', text: arg.trim() };
+    case 'mission': case 'transit': case 'dispatch': return { kind: 'mission', sub: 'open', text: '' };
   }
   return null;
 }
