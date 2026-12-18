@@ -125,6 +125,8 @@ export function normTrip(raw: unknown, path = ''): Trip | null {
     label: String(l.label ?? ''), min: num(l.min, 5), from: String(l.from ?? ''), to: String(l.to ?? ''),
     ...(l.line !== undefined && l.line !== null && l.line !== '' ? { line: String(l.line) } : {}),
     ...(hhmm(l.at) ? { at: hhmm(l.at)! } : {}), ...(l.stop ? { stop: String(l.stop) } : {}), ...(l.auto ? { auto: true } : {}),
+    ...(l.src === 'ov' ? { src: 'ov' as const } : {}),
+    ...(l.headsign ? { headsign: String(l.headsign) } : {}), ...(l.agency ? { agency: String(l.agency) } : {}), ...(l.track !== undefined && l.track !== null && l.track !== '' ? { track: String(l.track) } : {}),
   }));
   const destination = String(r.destination ?? r.reach ?? 'Destination');
   return {
@@ -151,7 +153,7 @@ function tripData(t: Trip): Record<string, unknown> {
     date: t.date, origin: t.origin, destination: t.destination, reach: t.reach,
     leave_by: t.leaveBy, arrive_by: t.arriveBy, buffer: t.buffer,
     prep: t.prep.map((p) => strip({ id: p.id, kind: p.kind, label: p.label, min: p.min, at: p.at, auto: p.auto || undefined })),
-    legs: t.legs.map((l) => strip({ id: l.id, mode: l.mode, label: l.label || undefined, min: l.min, from: l.from, to: l.to, line: l.line, at: l.at, stop: l.stop, auto: l.auto || undefined })),
+    legs: t.legs.map((l) => strip({ id: l.id, mode: l.mode, label: l.label || undefined, min: l.min, from: l.from, to: l.to, line: l.line, at: l.at, stop: l.stop, auto: l.auto || undefined, src: l.src, headsign: l.headsign, agency: l.agency, track: l.track })),
     notes: t.notes,
     prompt: t.prompt,
     created: t.created,

@@ -304,10 +304,12 @@ export default function Shadow() {
       const q = text.toLowerCase();
       const best = ws.nodes.find((n) => n.title.toLowerCase().includes(q) || n.id.includes(q));
       if (best) actions.select(best.id);
+      // A sentence that matches no note is a message for the MISSION dispatcher.
+      else if (stripSlash(text).split(/\s+/).length >= 3) { setSearch(''); openMission('ask', stripSlash(text)); }
       else flash(`no match for "${text}"`, 'err');
     }
     setCmd('');
-  }, [cmd, run, ws, actions, flash]);
+  }, [cmd, run, ws, actions, flash, openMission]);
 
   const suggestions = useMemo(() => {
     const t = stripSlash(cmd).toLowerCase();

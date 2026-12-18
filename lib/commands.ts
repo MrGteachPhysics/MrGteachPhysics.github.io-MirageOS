@@ -14,7 +14,7 @@ export type Command =
   | { kind: 'fit' }
   | { kind: 'clear' }
   | { kind: 'help' }
-  | { kind: 'mission'; sub: 'trip' | 'ret' | 'open'; text: string }
+  | { kind: 'mission'; sub: 'trip' | 'ret' | 'open' | 'ask'; text: string }
   | { kind: 'error'; message: string };
 
 export const COMMANDS: { usage: string; about: string }[] = [
@@ -27,6 +27,7 @@ export const COMMANDS: { usage: string; about: string }[] = [
   { usage: 'link <from-id> <to-id>', about: 'add a frontmatter link' },
   { usage: 'run map-check', about: 'run the built-in nightly check now' },
   { usage: 'source <disk|folder|sample>', about: 'switch where files come from' },
+  { usage: 'ask <anything>', about: 'text the MISSION dispatcher (AI): plans, changes, next departures' },
   { usage: 'trip <brief>', about: 'plan a departure from plain text · also route / schedule' },
   { usage: 'ret [stop name]', about: 'live RET departures · a name finds and saves that stop' },
   { usage: 'mission', about: 'open MISSION // TRANSIT · key 7' },
@@ -36,7 +37,7 @@ export const COMMANDS: { usage: string; about: string }[] = [
 const VIEW_ALIASES: Record<string, ViewName> = { '3d': 'orbit', 'orbit': 'orbit', '3d-orbit': 'orbit', ring: 'rings', graph: 'links', time: 'timeline', area: 'areas' };
 const DOMAIN_ALIASES: Record<string, FilterDomain> = { physics: 'physics-math', math: 'physics-math', eng: 'engineering', ops: 'systems', train: 'training', art: 'creative', know: 'knowledge' };
 
-export const COMMAND_WORDS = ['view', 'focus', 'type', 'open', 'find', 'new', 'link', 'run', 'source', 'labels', 'motion', 'dock', 'fit', 'clear', 'help', 'trip', 'route', 'schedule', 'ret', 'mission', 'transit', 'dispatch', ...VIEWS];
+export const COMMAND_WORDS = ['view', 'focus', 'type', 'open', 'find', 'new', 'link', 'run', 'source', 'labels', 'motion', 'dock', 'fit', 'clear', 'help', 'trip', 'route', 'schedule', 'ret', 'ask', 'jarvis', 'ai', 'mission', 'transit', 'dispatch', ...VIEWS];
 
 /** A leading "/" is how the bar is opened, not part of the command: "/trip …" means "trip …". */
 export const stripSlash = (text: string) => text.trim().replace(/^\/+\s*/, '');
@@ -95,6 +96,8 @@ export function parseCommand(input: string): Command | null {
     case 'trip': case 'route': case 'schedule':
       return arg.trim() ? { kind: 'mission', sub: 'trip', text: arg.trim() } : { kind: 'mission', sub: 'open', text: '' };
     case 'ret': return { kind: 'mission', sub: 'ret', text: arg.trim() };
+    case 'ask': case 'jarvis': case 'ai':
+      return arg.trim() ? { kind: 'mission', sub: 'ask', text: arg.trim() } : { kind: 'mission', sub: 'open', text: '' };
     case 'mission': case 'transit': case 'dispatch': return { kind: 'mission', sub: 'open', text: '' };
   }
   return null;

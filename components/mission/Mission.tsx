@@ -8,22 +8,27 @@
  * holds the working copy of the open trip, and autosaves it. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RawFile } from '@/lib/types';
+import { slugify } from '@/lib/parse';
+import { describeApp, describeOptions, describeTrip } from '@/lib/transit/assistant-state';
 import { useMissionConfig, STATIC, TILE_STYLES, type TileStyle } from '@/lib/transit/config';
 import { bestHit, buildChain, fmtDist, geocode, isHome, placeKey, routeLine, shortLabel, straightLine, timedLegs, type GeoHit, type RouteLine } from '@/lib/transit/geo';
+import { applyItinerary, itineraryPlaces, pickItinerary, planItineraries, summarize, timetableQuery, type Itinerary, type TimetableQuery } from '@/lib/transit/motis';
 import { normalizeBoard, ovapiGet, searchStops } from '@/lib/transit/ovapi';
-import { isoDay, parseTrip } from '@/lib/transit/parse';
-import { clock, computeSchedule, missionStatus, segmentLinks, waypoints, type MissionStatus } from '@/lib/transit/schedule';
+import { isoDay, parseTrip, uid } from '@/lib/transit/parse';
+import { clock, computeSchedule, hasOnward, missionStatus, segmentLinks, waypoints, type MissionStatus } from '@/lib/transit/schedule';
 import { PROFILE_PATH, readProfile, readTrips, tripPath, writeProfile, writeTrip } from '@/lib/transit/store';
-import type { GeoPlace, SavedStop, StopBoard, Trip, TransitProfile } from '@/lib/transit/types';
+import { isRide, MODES, type GeoPlace, type Leg, type Mode, type PrepTask, type SavedStop, type StopBoard, type Trip, type TransitProfile } from '@/lib/transit/types';
 import { IconExternal, IconMission, IconRoute, IconWarn } from '../Icons';
+import { Assistant } from './Assistant';
 import { Decode, lockPulse, useRising } from './fx';
 import { Gauge } from './Gauge';
 import { RetBoard } from './RetBoard';
 import { RouteSchematic } from './RouteSchematic';
+import { EMPTY_TT, TimetablePanel, type TimetableState } from './TimetablePanel';
 import { TacticalMap } from './TacticalMap';
 import { Timeline } from './Timeline';
 
-export interface MissionRequest { n: number; kind: 'trip' | 'ret' | 'open'; text: string }
+export interface MissionRequest { n: number; kind: 'trip' | 'ret' | 'open' | 'ask'; text: string }
 
 const EXAMPLE = 'Going to Cologne tomorrow. Must leave the house by 06:55. Get up, shower 10 min, take the bus, transfer to the metro, walk, and reach Leuvehaven. Buffer 5 min.';
 const DEPARTED_KEY = 'shadow.mission.departed';
@@ -46,6 +51,14 @@ export default function Mission({ active, files, fileMap, write, writable, persi
   const profileText = fileMap.get(PROFILE_PATH)?.content;
   const profile = useMemo(() => readProfile(profileText), [profileText]);
   const stored = useMemo(() => readTrips(files), [files]);
+  // The AI works through several steps before the files are read back: it sees its own writes at once.
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
+  const profPending = useRef<TransitProfile | null>(null);
+  useEffect(() => { profPending.current = null; }, [profile]);
+  const curProfile = () => profPending.current ?? profileRef.current;
+  const storedRef = useRef(stored);
+  storedRef.current = stored;
 
   /* ---------- open trip: file ↔ working copy ---------- */
   const [selPath, setSelPath] = useState<string | null>(null);
@@ -85,6 +98,8 @@ export default function Mission({ active, files, fileMap, write, writable, persi
   }, [draft, save]);
 
   const trip = draft?.trip ?? null;
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const schedule = useMemo(() => (trip ? computeSchedule(trip, profile) : null), [trip, profile]);
 
   /* ---------- departed flag (session only: it is about this morning, not the plan) ---------- */
@@ -129,29 +144,37 @@ export default function Mission({ active, files, fileMap, write, writable, persi
   }, [draft]);
 
   const autoLocate = useRef<string | null>(null); // a fresh plan finds its places on the map once
-  const runParse = useCallback(async (text: string) => {
+  const autoTT = useRef<string | null>(null); // …and its real departures once
+  const runParse = useCallback(async (text: string, opts: { manual?: boolean } = {}): Promise<{ path: string; trip: Trip } | null> => {
     const src = text.trim();
-    if (!src) { flash('paste a trip brief first, e.g. “Going to Cologne tomorrow, leave by 06:55, bus then metro to Leuvehaven”', 'err'); return; }
+    if (!src) { flash('paste a trip brief first, e.g. “Going to Cologne tomorrow, leave by 06:55, bus then metro to Leuvehaven”', 'err'); return null; }
     const { trip: t, found: f } = parseTrip(src, { now: new Date(), buffer: profile.buffer });
     const path = tripPath(t);
     t.id = `trip-${path.split('/').pop()!.replace(/\.md$/, '')}`;
     const replanned = fileMap.has(path);
     const v = ++version.current;
+    draftRef.current = { path, trip: t };
     setDraft({ path, trip: t });
     setSelPath(path);
     setFound(f);
     setReveal((r) => r + 1);
     setBrief(src);
-    autoLocate.current = path;
+    // The AI locates and looks up departures itself, step by step; the BRIEF box lets the effects do it.
+    autoLocate.current = opts.manual ? null : path;
+    autoTT.current = opts.manual ? null : path;
     const s = computeSchedule(t, profile);
     flash(`${replanned ? 're-planned' : 'planned'} ${t.destination} ${t.date}: wake ${clock(s.wake)} · leave ${clock(s.leave)} · ETA ${clock(s.eta)}`, 'ok');
     if (writable) await save(path, t, v);
+    return { path, trip: t };
   }, [profile, fileMap, flash, writable, save]);
 
   /* ---------- profile & stops (transit.yaml) ---------- */
   const saveProfile = useCallback(async (p: TransitProfile) => {
     try { await write(PROFILE_PATH, writeProfile(profileText, p)); } catch (e) { flash(`transit.yaml not saved: ${(e as Error).message}`, 'err'); }
   }, [write, profileText, flash]);
+  const saveProfileRef = useRef(saveProfile);
+  saveProfileRef.current = saveProfile;
+  const commitProfile = async (p: TransitProfile) => { profPending.current = p; await saveProfileRef.current(p); return p; };
   const saveStop = (s: SavedStop, prevId?: string) => {
     const others = profile.stops.filter((x) => x.id !== (prevId ?? s.id) && x.id !== s.id);
     const idx = profile.stops.findIndex((x) => x.id === (prevId ?? s.id));
@@ -299,12 +322,308 @@ export default function Mission({ active, files, fileMap, write, writable, persi
     flash(`${timed.length} leg${timed.length > 1 ? 's' : ''} now use OSRM times: ${timed.map((t) => `${t.was}′→${t.min}′`).join(', ')}`, 'ok');
   };
 
+  /* ---------- real timetable (Transitous: OpenOV GTFS = RET, NS, …) ---------- */
+  const [tt, setTt] = useState<TimetableState>(EMPTY_TT);
+  const [ttTarget, setTtTarget] = useState<'auto' | 'destination'>('auto');
+  const [ttUndo, setTtUndo] = useState<{ path: string; trip: Trip } | null>(null);
+  const ttUndoRef = useRef<{ path: string; trip: Trip } | null>(null);
+  useEffect(() => { setTt(EMPTY_TT); }, [draft?.path]);
+  const ttNeeds = useMemo(() => {
+    if (!trip) return null;
+    const q = timetableQuery(trip, profile, { to: ttTarget });
+    if (!q.fromAt) return isHome(trip.origin) && !profile.home ? 'Set your HOME ADDRESS in CONFIG (then FIND) so the timetable knows where you start.' : `${isHome(trip.origin) ? profile.home : trip.origin} is not on the map yet: press LOCATE in ROUTE, or FIX it.`;
+    if (!q.toAt) return `${q.to} is not on the map yet: press LOCATE in ROUTE, or FIX it.`;
+    return null;
+  }, [trip, profile, ttTarget]);
+
+  /** Search connections for a trip. Throws a readable error (also shown in the panel). */
+  const findDepartures = useCallback(async (t: Trip, target: 'auto' | 'destination' = ttTarget, prof: TransitProfile = profile): Promise<{ q: TimetableQuery; list: Itinerary[]; best: Itinerary | null; fits: Set<string> }> => {
+    const q = timetableQuery(t, prof, { to: target });
+    if (!q.fromAt || !q.toAt) {
+      const err = !q.fromAt ? `${isHome(t.origin) ? 'Home' : t.origin} has no map position (set HOME ADDRESS / LOCATE)` : `${q.to} has no map position (LOCATE or FIX it)`;
+      setTt((s) => ({ ...s, q, err }));
+      throw new Error(err);
+    }
+    setTt((s) => ({ ...s, q, busy: true, err: null }));
+    try {
+      const list = await planItineraries(q);
+      const { best, fits } = pickItinerary(list, q);
+      setTt({ q, list, bestId: best?.id ?? null, fits, busy: false, err: null, usedId: null, fetched: Date.now() });
+      return { q, list, best, fits };
+    } catch (e) {
+      setTt((s) => ({ ...s, busy: false, err: `Timetable: ${(e as Error).message}`, fetched: Date.now() }));
+      throw e;
+    }
+  }, [profile, ttTarget]);
+
+  /** Put a connection into the open trip (undoable) and pin its stops on the map. */
+  const takeItinerary = useCallback((it: Itinerary, q: TimetableQuery) => {
+    const d = draftRef.current;
+    if (!d) return null;
+    const next = applyItinerary(d.trip, it, q);
+    ttUndoRef.current = { path: d.path, trip: d.trip };
+    setTtUndo(ttUndoRef.current);
+    version.current++;
+    draftRef.current = { path: d.path, trip: next };
+    setDraft(draftRef.current);
+    setReveal((r) => r + 1);
+    const places = itineraryPlaces(it);
+    const prof = curProfile();
+    if (Object.keys(places).some((k) => !prof.places[k])) void commitProfile({ ...prof, places: { ...prof.places, ...places } });
+    flash(`timetable → ${summarize(it)}`, 'ok');
+    return next;
+  }, [flash]); // eslint-disable-line react-hooks/exhaustive-deps
+  const undoTimetable = () => {
+    const u = ttUndoRef.current;
+    if (!u || u.path !== draftRef.current?.path) return false;
+    version.current++;
+    draftRef.current = u;
+    setDraft(u);
+    ttUndoRef.current = null;
+    setTtUndo(null);
+    setReveal((r) => r + 1);
+    flash('timetable undone: your earlier legs are back', 'info');
+    return true;
+  };
+  // A fresh plan looks up its real departures once both ends are on the map, and takes the best fit.
+  useEffect(() => {
+    if (!active || !draft || autoTT.current !== draft.path || !cfg.ready || tt.busy) return;
+    const q = timetableQuery(draft.trip, profile, { to: 'auto' });
+    if (!q.fromAt || !q.toAt) return; // waits for LOCATE / home; runs again when the profile changes
+    autoTT.current = null;
+    findDepartures(draft.trip, 'auto').then(({ q: qq, best }) => { if (best) takeItinerary(best, qq); }).catch(() => { /* shown in the panel */ });
+  }, [active, draft, profile, cfg.ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ovSig = trip?.legs.filter((l) => l.src === 'ov' && isRide(l.mode)).map((l) => `${l.line ?? ''}@${l.at}`).join(',') ?? '';
+  const usedId = ovSig ? tt.list.find((it) => it.legs.filter((l) => isRide(l.mode)).map((l) => `${l.line ?? ''}@${clock(l.start)}`).join(',') === ovSig)?.id ?? null : null;
+
+  /* ---------- DISPATCH AI: the tools it works this tab with (lib/transit/assistant.ts) ---------- */
+  const [ask, setAsk] = useState<{ n: number; text: string } | null>(null);
+  const lastOptions = useRef<{ q: TimetableQuery; list: Itinerary[]; best: Itinerary | null; fits: Set<string> } | null>(null);
+  const openTrip = () => { const d = draftRef.current; if (!d) throw new Error('no trip is open: plan one with plan_trip first'); return d; };
+  const commitTrip = (t: Trip) => {
+    const d = openTrip();
+    version.current++;
+    draftRef.current = { path: d.path, trip: t };
+    setDraft(draftRef.current);
+    setReveal((r) => r + 1);
+    return t;
+  };
+  const optionsText = () => {
+    const o = lastOptions.current;
+    if (!o) return null;
+    const t = draftRef.current?.trip;
+    const sig = t?.legs.filter((l) => l.src === 'ov' && isRide(l.mode)).map((l) => `${l.line ?? ''}@${l.at}`).join(',') ?? '';
+    const used = sig ? o.list.find((it) => it.legs.filter((l) => isRide(l.mode)).map((l) => `${l.line ?? ''}@${clock(l.start)}`).join(',') === sig)?.id : null;
+    return describeOptions(o.q, o.list, o.best?.id ?? null, o.fits, used);
+  };
+  const snapshot = () => describeApp({ now: Date.now(), trip: draftRef.current?.trip ?? null, profile: curProfile(), trips: storedRef.current, open: draftRef.current?.path ?? null, timetable: optionsText() });
+
+  /** Find a trip's places that have no coordinates yet (Nominatim, 1 search a second). */
+  const locateFor = async (t: Trip): Promise<{ found: string[]; failed: string[] }> => {
+    let prof = curProfile();
+    const missing = buildChain(t, prof).missing;
+    const found: Record<string, GeoPlace> = {};
+    const failed: string[] = [];
+    for (const name of missing) {
+      try {
+        const h = bestHit(await geocode(name, geoVia));
+        if (h) found[placeKey(name)] = { name, lat: h.lat, lng: h.lng, label: shortLabel(h.label) };
+        else failed.push(name);
+      } catch { failed.push(name); }
+    }
+    if (Object.keys(found).length) { prof = curProfile(); await commitProfile({ ...prof, places: { ...prof.places, ...found } }); }
+    return { found: Object.values(found).map((f) => `${f.name} = ${f.label}`), failed };
+  };
+
+  /** Search the timetable for the open trip; with `apply`, put the best fit in. */
+  const timetableFor = async (target: 'auto' | 'destination', apply: boolean): Promise<string> => {
+    const d = openTrip();
+    const r = await findDepartures(d.trip, target, curProfile());
+    lastOptions.current = r;
+    if (apply && r.best) takeItinerary(r.best, r.q);
+    return optionsText() ?? '';
+  };
+
+  const hhmmOk = (v: unknown) => typeof v === 'string' && /^\d{1,2}:\d{2}$/.test(v.trim()) ? v.trim().padStart(5, '0') : null;
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.round(v)) : undefined);
+
+  const exec = async (name: string, a: Record<string, unknown>): Promise<string> => {
+    const str = (k: string) => (typeof a[k] === 'string' ? (a[k] as string).trim() : undefined);
+    switch (name) {
+      case 'get_state': return snapshot();
+
+      case 'plan_trip': {
+        const brief = str('brief');
+        if (!brief) throw new Error('brief is empty');
+        const r = await runParse(brief, { manual: true });
+        if (!r) throw new Error('could not plan that');
+        const out: string[] = [];
+        const loc = await locateFor(r.trip);
+        if (loc.found.length) out.push(`located: ${loc.found.join('; ')}`);
+        if (loc.failed.length) out.push(`NOT found on the map: ${loc.failed.join(', ')} (ask for a clearer name, or the user can press FIX)`);
+        try { out.push(await timetableFor('auto', true)); } catch (e) { out.push(`timetable not used: ${(e as Error).message}`); }
+        return [describeTrip(draftRef.current!.trip, curProfile()), ...out].join('\n');
+      }
+
+      case 'update_trip': {
+        const t = { ...openTrip().trip };
+        const bad: string[] = [];
+        if (a.date !== undefined) { const v = str('date'); if (v && /^\d{4}-\d{2}-\d{2}$/.test(v)) t.date = v; else bad.push('date must be YYYY-MM-DD'); }
+        for (const [k, f] of [['leave_by', 'leaveBy'], ['arrive_by', 'arriveBy']] as const) {
+          if (a[k] === undefined) continue;
+          const v = str(k);
+          if (!v) t[f] = null; else if (hhmmOk(v)) t[f] = hhmmOk(v); else bad.push(`${k} must be HH:MM`);
+        }
+        if (num(a.buffer) !== undefined) t.buffer = num(a.buffer)!;
+        if (str('origin')) t.origin = str('origin')!;
+        if (str('destination')) t.destination = str('destination')!;
+        if (str('legs_end_at')) t.reach = str('legs_end_at')!;
+        if (bad.length) throw new Error(bad.join('; '));
+        commitTrip(t);
+        return describeTrip(t, curProfile());
+      }
+
+      case 'edit_prep': {
+        const t = openTrip().trip;
+        const id = str('id');
+        let prep = [...t.prep];
+        if (a.action === 'add') {
+          const p: PrepTask = { id: uid('p'), kind: a.kind === 'wake' ? 'wake' : 'prep', label: str('label') || 'Prep', min: num(a.minutes) ?? 10 };
+          const at = num(a.position);
+          prep.splice(at === undefined ? prep.length : Math.min(at, prep.length), 0, p);
+        } else {
+          if (!prep.some((p) => p.id === id)) throw new Error(`no prep block with id ${id}; ids: ${prep.map((p) => `${p.id} (${p.label})`).join(', ')}`);
+          prep = a.action === 'remove' ? prep.filter((p) => p.id !== id) : prep.map((p) => p.id !== id ? p : {
+            ...p, auto: false, ...(str('label') ? { label: str('label')! } : {}), ...(num(a.minutes) !== undefined ? { min: num(a.minutes)! } : {}), ...(a.kind ? { kind: a.kind === 'wake' ? 'wake' as const : 'prep' as const } : {}),
+          });
+        }
+        commitTrip({ ...t, prep });
+        return describeTrip({ ...t, prep }, curProfile());
+      }
+
+      case 'edit_leg': {
+        const t = openTrip().trip;
+        const id = str('id');
+        let legs = [...t.legs];
+        const mode = (MODES as readonly string[]).includes(String(a.mode)) ? (a.mode as Mode) : undefined;
+        const at = a.departs_at === undefined ? undefined : hhmmOk(a.departs_at) ?? '';
+        if (a.action === 'add') {
+          const prev = legs[legs.length - 1];
+          const l: Leg = { id: uid('l'), mode: mode ?? 'walk', label: '', min: num(a.minutes) ?? 5, from: str('from') || prev?.to || t.origin, to: str('to') || t.reach, ...(str('line') ? { line: str('line') } : {}), ...(at ? { at } : {}) };
+          const pos = num(a.position);
+          legs.splice(pos === undefined ? legs.length : Math.min(pos, legs.length), 0, l);
+        } else {
+          if (!legs.some((l) => l.id === id)) throw new Error(`no leg with id ${id}; ids: ${legs.map((l) => `${l.id} (${l.mode} ${l.from}→${l.to})`).join(', ')}`);
+          legs = a.action === 'remove' ? legs.filter((l) => l.id !== id) : legs.map((l) => {
+            if (l.id !== id) return l;
+            const n: Leg = { ...l, auto: false, ...(mode ? { mode } : {}), ...(num(a.minutes) !== undefined ? { min: num(a.minutes)! } : {}), ...(str('from') ? { from: str('from')! } : {}), ...(str('to') ? { to: str('to')! } : {}), ...(a.line !== undefined ? { line: str('line') || undefined } : {}) };
+            if (at !== undefined) { if (at) n.at = at; else delete n.at; }
+            return n;
+          });
+        }
+        commitTrip({ ...t, legs });
+        return describeTrip({ ...t, legs }, curProfile());
+      }
+
+      case 'find_departures': return timetableFor(a.to === 'destination' ? 'destination' : 'auto', false);
+
+      case 'use_departure': {
+        const o = lastOptions.current;
+        const n = num(a.option);
+        if (!o || !o.list.length) throw new Error('no timetable search yet: call find_departures first');
+        const it = n ? o.list[n - 1] : undefined;
+        if (!it) throw new Error(`option ${a.option} does not exist (1–${o.list.length})`);
+        takeItinerary(it, o.q);
+        return describeTrip(draftRef.current!.trip, curProfile());
+      }
+
+      case 'undo_timetable':
+        if (!undoTimetable()) throw new Error('nothing to undo');
+        return describeTrip(draftRef.current!.trip, curProfile());
+
+      case 'set_home': {
+        const address = str('address');
+        if (!address) throw new Error('address is empty');
+        const h = bestHit(await geocode(address, geoVia));
+        if (!h) throw new Error(`"${address}" was not found on OpenStreetMap: try street + number + town, or a postcode`);
+        const prof = curProfile();
+        await commitProfile({ ...prof, home: address, places: { ...prof.places, [placeKey(address)]: { name: address, lat: h.lat, lng: h.lng, label: shortLabel(h.label) } } });
+        return `home set: ${address} → ${shortLabel(h.label)} (${h.lat.toFixed(5)}, ${h.lng.toFixed(5)})`;
+      }
+
+      case 'locate_places': {
+        const r = await locateFor(openTrip().trip);
+        return `${r.found.length ? `located: ${r.found.join('; ')}` : 'nothing new to locate'}${r.failed.length ? `\nnot found: ${r.failed.join(', ')}` : ''}`;
+      }
+
+      case 'ret_departures': {
+        const q = str('stop');
+        if (!q) throw new Error('stop is empty');
+        const hits = await searchStops(q, route);
+        if (!hits.length) throw new Error(`no stop matching "${q}" in the OVAPI stop list (check the spelling; if every stop fails, OVAPI is unreachable from here)`);
+        const hit = hits.find((h) => h.name.toLowerCase() === q.toLowerCase()) ?? hits[0];
+        const line = str('line');
+        const { json } = await ovapiGet(`/stopareacode/${hit.code}`, route);
+        const board = normalizeBoard(json, Date.now(), line ? [line] : []);
+        const deps = board.departures.filter((x) => x.expected >= Date.now() - 60000).slice(0, 10);
+        let saved = '';
+        if (a.save === true) {
+          const prof = curProfile();
+          if (!prof.stops.some((x) => x.code === hit.code)) {
+            const stop: SavedStop = { id: slugify(hit.name) || uid('s'), name: hit.name, code: hit.code, kind: 'stoparea', walk: 0, lines: line ? [line] : [], lat: hit.lat, lng: hit.lng };
+            await commitProfile({ ...prof, stops: [...prof.stops, stop] });
+            saved = `\nsaved ${hit.name} to the RET board`;
+          } else saved = `\n${hit.name} is already on the RET board`;
+        }
+        setRetSeed({ n: Date.now(), q: hit.name });
+        return `${hit.name}${hit.town ? `, ${hit.town}` : ''} (stop area ${hit.code}), now ${clock(Date.now())}:\n${deps.map((x) => `  ${x.operator} ${x.mode.toLowerCase()} ${x.line} → ${x.destination}: ${clock(x.expected)}${x.delay ? ` (planned ${clock(x.planned)}, ${x.delay > 0 ? '+' : ''}${x.delay} min)` : ''}${x.status === 'CANCEL' ? ' CANCELLED' : ''}`).join('\n') || '  no departures right now'}${board.messages.length ? `\nmessages: ${board.messages.join(' | ')}` : ''}${saved}`;
+      }
+
+      case 'open_trip': {
+        const q = (str('query') ?? '').toLowerCase();
+        const hit = storedRef.current.find((x) => x.trip.date === q) ?? storedRef.current.find((x) => x.trip.destination.toLowerCase().includes(q) || x.path.toLowerCase().includes(q));
+        if (!hit) throw new Error(`no saved trip matches "${q}"`);
+        draftRef.current = { path: hit.path, trip: hit.trip };
+        setSelPath(hit.path);
+        setDraft(draftRef.current);
+        setReveal((r) => r + 1);
+        return describeTrip(hit.trip, curProfile());
+      }
+    }
+    throw new Error(`unknown tool ${name}`);
+  };
+
+  /** No AI key: still useful. "next metro from Beurs" reads the RET board, anything else is planned. */
+  const offline = async (text: string): Promise<string> => {
+    const m = text.match(/\b(?:next|departures?|board|vertrek\w*)\b.*?\b(?:from|at|van|bij)\s+(.+?)[?.!]*$/i);
+    if (m) {
+      try { return await exec('ret_departures', { stop: m[1].trim() }); } catch (e) { return (e as Error).message; }
+    }
+    const r = await exec('plan_trip', { brief: text });
+    const t = draftRef.current?.trip;
+    if (!t) return r;
+    const s = computeSchedule(t, curProfile());
+    const rides = t.legs.filter((l) => isRide(l.mode)).map((l) => `${l.mode} ${l.line ?? ''}${l.at ? ` ${l.at}` : ''} from ${l.from}${l.src === 'ov' ? '' : ' (guessed)'}`.replace(/\s+/g, ' ')).join(', ');
+    const p = curProfile();
+    const why = /^home$/i.test(t.origin.trim()) && !p.home ? ' Set your HOME ADDRESS in CONFIG and I will swap the guesses for real RET / NS departures.'
+      : r.split('\n').filter((x) => /^(NOT found|timetable not used)/.test(x)).map((x) => ` ${x.charAt(0).toUpperCase()}${x.slice(1)}.`).join('');
+    return `Planned ${t.destination} on ${t.date}: wake ${clock(s.wake)}, leave ${clock(s.leave)}, arrive ${t.reach} ${clock(s.eta)}.${rides ? ` Rides: ${rides}.` : ''}${s.warnings.length ? ` Warning: ${s.warnings[0]}` : ''}${why}`;
+  };
+
+  // The chat keeps one function for a whole turn: these always reach the latest render.
+  const aiRef = useRef({ exec, snapshot, offline });
+  aiRef.current = { exec, snapshot, offline };
+  const aiExec = useCallback((n: string, a: Record<string, unknown>) => aiRef.current.exec(n, a), []);
+  const aiSnapshot = useCallback(() => aiRef.current.snapshot(), []);
+  const aiOffline = useCallback((t: string) => aiRef.current.offline(t), []);
+
   /* ---------- command-bar requests ---------- */
   const retRef = useRef<HTMLDivElement>(null);
   const [retSeed, setRetSeed] = useState<{ n: number; q: string } | null>(null);
   useEffect(() => {
     if (!request) return;
     if (request.kind === 'trip') void runParse(request.text);
+    if (request.kind === 'ask' && request.text) setAsk({ n: request.n, text: request.text });
     if (request.kind === 'ret') {
       if (request.text) setRetSeed({ n: request.n, q: request.text });
       requestAnimationFrame(() => retRef.current?.scrollIntoView({ block: 'start', behavior: motion ? 'smooth' : 'auto' }));
@@ -388,6 +707,10 @@ export default function Mission({ active, files, fileMap, write, writable, persi
                 <input className="field" value={cfg.local.tileUrl} spellCheck={false} placeholder="https://…/{z}/{x}/{y}.png" onChange={(e) => setLocal({ tileUrl: e.target.value })} />
               </label>
             )}
+            <label className="mono dim">CLAUDE API KEY (DISPATCH AI){cfg.ai === 'server' && !cfg.local.anthropicKey ? ' · SERVER KEY IN USE' : ''}
+              <input className="field" type="password" autoComplete="off" spellCheck={false} value={cfg.local.anthropicKey}
+                placeholder={cfg.ai === 'server' ? 'not needed: this server has ANTHROPIC_API_KEY' : 'sk-ant-… (stays in this browser)'} onChange={(e) => setLocal({ anthropicKey: e.target.value })} />
+            </label>
             <label className="mono dim">OVAPI PROXY URL {STATIC ? '(NEEDED ON GITHUB PAGES)' : '(OPTIONAL)'}
               <input className="field" value={cfg.local.ovapiProxy} placeholder={cfg.ovapiProxy && !cfg.local.ovapiProxy ? cfg.ovapiProxy : 'https://your-worker.workers.dev'} onChange={(e) => setLocal({ ovapiProxy: e.target.value })} />
             </label>
@@ -396,6 +719,8 @@ export default function Mission({ active, files, fileMap, write, writable, persi
           <p className="dim small">
             Map: <b className="cyan">OPENSTREETMAP</b> · Leaflet, places from Nominatim, route lines from OSRM{cfg.server ? ' (through this server)' : ''}. No keys.{' '}
             RET: <b className="cyan">{ovapiState}</b>{STATIC && !cfg.ovapiProxy ? ' · browsers usually need a proxy for OVAPI (scripts/ovapi-proxy-worker.js).' : ''}
+            {' '}Timetable: Transitous (no key). AI: <b className="cyan">{cfg.ai === 'server' ? 'SERVER KEY' : cfg.ai === 'browser' ? 'BROWSER KEY' : 'OFF'}</b>
+            {cfg.ai === 'browser' ? ' · the key is kept in this browser (localStorage) and sent only to api.anthropic.com.' : ''}
             {' '}Settings here stay in this browser; trips, stops and places are written to <code>systems/transit/</code>.
           </p>
         </section>
@@ -404,8 +729,10 @@ export default function Mission({ active, files, fileMap, write, writable, persi
       <div className="mx-cols">
         {/* ================= LEFT: brief, countdown, timeline ================= */}
         <div className="mx-col">
+          <Assistant route={cfg.ai} browserKey={cfg.local.anthropicKey} exec={aiExec} snapshot={aiSnapshot} offline={aiOffline} seed={ask} onConfig={() => setShowCfg(true)} />
+
           <section className="mx-panel mx-brief" aria-label="Trip brief">
-            <header className="mx-head"><h3 className="mx-h">BRIEF</h3><span className="mono small dim">paste a message · or type <kbd>trip …</kbd> in the command bar</span></header>
+            <header className="mx-head"><h3 className="mx-h">BRIEF</h3><span className="mono small dim">the parser on its own · or type <kbd>trip …</kbd> in the command bar</span></header>
             <textarea className="mx-textarea mono" value={brief} rows={3} spellCheck={false} placeholder={`e.g. ${EXAMPLE}`} aria-label="Trip brief"
               onChange={(e) => setBrief(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void runParse(brief); } }} />
@@ -453,6 +780,10 @@ export default function Mission({ active, files, fileMap, write, writable, persi
                 )}
               </section>
 
+              <TimetablePanel tt={{ ...tt, usedId }} target={ttTarget} setTarget={setTtTarget} canDestination={hasOnward(trip) && trip.legs.every((l) => !l.at || l.src === 'ov')} destination={trip.destination}
+                onFind={() => void findDepartures(trip).catch(() => { /* shown */ })} onUse={(it) => tt.q && takeItinerary(it, tt.q)} onUndo={undoTimetable}
+                canUndo={!!ttUndo && ttUndo.path === draft?.path} needs={ttNeeds} />
+
               <section className="mx-panel" aria-label="Timeline">
                 <header className="mx-head"><h3 className="mx-h">TIMELINE</h3><span className="mono small dim">prep ← leave {clock(schedule.leave)} → legs · ± tweaks recalc everything</span></header>
                 {edit && (
@@ -497,7 +828,7 @@ export default function Mission({ active, files, fileMap, write, writable, persi
                 <ol className="geo-pts" aria-label="Places on the map">
                   {chain.points.map((p, i) => (p.generic && !p.loc ? null : (
                     <li key={`${i}-${p.name}`} className={`geo-pt${p.loc ? '' : ' off'}${i === view.mapActive ? ' on' : ''}`} style={{ ['--i' as string]: i }}>
-                      <span className="geo-src mono">{p.loc ? p.loc.src === 'osm' ? 'OSM' : p.loc.src.toUpperCase() : '—'}</span>
+                      <span className="geo-src mono" title={p.loc?.label === 'transit stop' ? 'Stop position from the timetable (GTFS)' : undefined}>{p.loc ? p.loc.src === 'osm' ? p.loc.label === 'transit stop' ? 'GTFS' : 'OSM' : p.loc.src.toUpperCase() : '—'}</span>
                       <span className="geo-name">{p.name}{isHome(p.name) && profile.home ? <span className="dim"> · {profile.home}</span> : null}</span>
                       <span className="mono small dim geo-at">{p.loc ? `${p.loc.at.lat.toFixed(4)}, ${p.loc.at.lng.toFixed(4)}` : isHome(p.name) && !profile.home ? 'set HOME ADDRESS' : 'not located'}</span>
                       <span className="geo-act">

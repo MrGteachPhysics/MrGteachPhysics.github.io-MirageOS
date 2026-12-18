@@ -154,9 +154,10 @@ find derivation            new training Guard passing drills
 link bjj-notes ref-vinland-saga                   run map-check
 source folder              labels · motion · dock · fit · clear · help
 trip <brief>               ret leuvehaven         mission
+ask <anything>
 ```
 
-Plain text without a command searches and jumps to the best match. `Tab` completes, `↑`/`↓` walk through history, and `Esc` clears.
+Plain text without a command searches and jumps to the best match. A sentence of three or more words that matches no note goes to the MISSION chat (section 4.1). `Tab` completes, `↑`/`↓` walk through history, and `Esc` clears.
 
 ### Keys
 
@@ -168,9 +169,33 @@ Motion turns off automatically when your system has *reduce motion* set.
 
 ## 4. MISSION: transit dispatch
 
-Press **7**, click **MISSION** in the view bar, or type `mission`. Paste a trip brief and MISSION plans the morning backwards from your leave time. It shows a countdown, the route on a dark OpenStreetMap map, and live RET departures for your stops. Nothing in it needs an API key.
+Press **7**, click **MISSION** in the view bar, or type `mission`. Tell it where you're going and MISSION plans the morning backwards from your leave time, with real RET departures from the timetable. It shows a countdown, the route on a dark OpenStreetMap map, and live RET departures for your stops. Only the AI chat needs a key, and it works without one too.
 
-### 4.1 Plan a trip
+### 4.1 Just text it: DISPATCH AI
+
+The **DISPATCH AI** panel at the top of the tab is a chat. Write what you need in plain words and it runs the whole tab for you:
+
+```
+Going to Cologne tomorrow, FlixBus 07:50 from Leuvehaven, I need 25 min to get ready
+Give me 10 more minutes for breakfast
+Take an earlier metro
+Next departures from Beurs
+I live at Oostplein, Rotterdam
+```
+
+It plans the trip, looks up the real departures (4.6), sets your home, moves prep blocks and legs, reads the RET board and opens older trips. Each step it takes shows up in the chat; click one to see what it did. You can also type `ask <anything>` in the command bar, or just type a sentence there.
+
+Where the replies come from (shown in the panel header):
+
+| Header | What it means | How to get it |
+|---|---|---|
+| **CLAUDE · SERVER KEY** | Claude, through the app's `/api/claude` route. The key stays on the server. | Put `ANTHROPIC_API_KEY=…` in `.env.local` and restart `npm run dev`. |
+| **CLAUDE · BROWSER KEY** | Claude, called straight from your browser. For GitHub Pages, which has no server. | Paste a key into **CONFIG → CLAUDE API KEY**. It is stored in that browser's `localStorage` only. Use a key with a spend limit; anyone with access to this browser profile can read it. |
+| **OFFLINE · BUILT-IN PARSER** | No AI. Your message goes to the brief parser below; "departures from X" reads the RET board. Real timetable departures still get filled in. | Nothing. |
+
+Get a key at [console.anthropic.com](https://console.anthropic.com). Usage is billed to that account. Never commit a key: this repository is public.
+
+### 4.2 Or write a brief
 
 Type a brief in the command bar after `trip` (also `route` or `schedule`), or paste it into the **BRIEF** box and press **PLAN**:
 
@@ -195,9 +220,11 @@ WAKE → prep blocks → BUFFER → LEAVE → walk → bus → transfer → metr
 
 Each block has ± steppers, and the readouts change date, leave by and arrive by. **EDIT** opens the full editor, where you can add, remove or retype prep blocks and legs. Every change recalculates the whole plan and saves it to a file.
 
+Set your **home address** in **CONFIG** first (4.4): the timetable needs a start point.
+
 Countdown states: **UPCOMING** → **BUFFER** → **GO NOW** → **LATE**. Press **I LEFT** to switch to **EN ROUTE**. Then each leg shows NOW, and the active waypoint gets a target lock.
 
-### 4.2 Files it writes (file-first)
+### 4.3 Files it writes (file-first)
 
 | File | What |
 |---|---|
@@ -206,7 +233,7 @@ Countdown states: **UPCOMING** → **BUFFER** → **GO NOW** → **LATE**. Press
 
 Trips show up in the graph like any other log note. On the **SAMPLE** source they live in the tab only. Use **DISK** or **OPEN FOLDER** to keep them. The map tiles choice and the proxy URL in **CONFIG** go to `localStorage`, never to files.
 
-### 4.3 Map (OpenStreetMap, no key)
+### 4.4 Map (OpenStreetMap, no key)
 
 | Part | Service | Notes |
 |---|---|---|
@@ -236,7 +263,7 @@ Each stretch also keeps a plain `google.com/maps/dir/…` link. It's a normal li
 
 When you run `npm run dev`, place searches and route lines go through the app's `/api/geo` route. It adds a proper User-Agent, keeps searches to one a second and caches results. On GitHub Pages the browser calls Nominatim and OSRM directly; both allow that.
 
-### 4.4 Live RET departures (OVAPI)
+### 4.5 Live RET departures (OVAPI)
 
 The **LIVE RET** board reads `v0.ovapi.nl`, which needs no key. It shows each departure's line, destination, planned and expected time, and delay (**ON TIME**, **+3**, **CANCEL**). It also shows minutes until departure. Rows you can no longer reach on foot show **MISS**, and the first one you can still catch shows **NEXT**. The board refreshes automatically every 30 s while the tab is open. **REFRESH** fetches it straight away.
 
@@ -255,7 +282,19 @@ The **LIVE RET** board reads `v0.ovapi.nl`, which needs no key. It shows each de
 
 Use the plan and the map ahead of time, and the RET board for live times on the day.
 
-### 4.5 Motion
+### 4.6 Timetable: real RET rides in the plan
+
+The **TIMETABLE** panel puts real scheduled RET (and NS, FlixBus) rides into your plan, instead of guessed ride times. It asks [Transitous](https://transitous.org), a free, community-run journey planner built on open GTFS data, which also includes real-time delays where RET publishes them.
+
+- **When it runs.** As soon as a new plan has your home and the destination (or the coach's boarding stop) on the map, MISSION looks up journeys on its own and puts the best one in. **FIND DEPARTURES** / **REFRESH** does it again.
+- **What "best" means.** If the brief has a fixed ride later on (the 07:50 FlixBus), it plans to that boarding stop and arrives a few minutes before it. Otherwise it plans to the destination by your *arrive by*, or leaves at your *leave by*. Of the journeys that fit, it takes the one that lets you leave latest.
+- **What changes.** The walk, metro, tram and bus legs are replaced by the real ones: line, stop, departure time, direction and track. These legs carry a **TIMETABLE** badge. Your wake-up and leave time are then worked out backwards from the real first departure. Any later legs you wrote (the coach) are kept.
+- **Pick another.** The panel lists the options around the chosen one. **USE** swaps one in, and **UNDO** puts your previous legs back. **TO** chooses between planning only up to the fixed ride or all the way.
+- **Fair use.** Transitous is for light, non-commercial use, so MISSION only asks when you plan or press a button, never on a timer. Its data sources are listed at [transitous.org/sources](https://transitous.org/sources/), and the panel links there.
+
+Times are scheduled times plus any real-time delay known when you looked them up. Check the RET board (4.5) on the day.
+
+### 4.7 Motion
 
 The tab boots in about 600 ms: border segments snap in, telemetry decodes from hex, and a radar sweep crosses the gauge. The countdown ring counter-rotates, and it tightens and pulses as the state moves toward **GO NOW**. Routes draw themselves in, active waypoints get target-lock reticles, and the RET board shows a radar sweep while it fetches. All motion uses transform and opacity only. **M** or the **MOTION** toggle turns it off, and it is also off when your system has *reduce motion* set.
 
@@ -301,13 +340,15 @@ app/
   api/file/route.ts            PUT: write one file (path-guarded, .md/.yaml/.yml/.json only, atomic rename)
   api/ret/route.ts             GET: OVAPI proxy (whitelisted /tpc and /stopareacode paths, 15 s cache, stop search)
   api/geo/route.ts             GET: Nominatim search and OSRM routes (User-Agent, 1 search/s, cache)
-  api/transit/config/route.ts  GET: tells MISSION the server routes exist (+ optional OVAPI proxy URL)
+  api/transit/config/route.ts  GET: tells MISSION the server routes exist (+ optional OVAPI proxy URL, AI key present)
+  api/claude/v1/messages/      POST: same-origin proxy to the Claude API; adds ANTHROPIC_API_KEY on the server
   mission.css                  MISSION tab styles and motion (transform/opacity only)
 components/
   Shadow.tsx                   state, keyboard, command execution, HUD chrome
   Inspector.tsx PulsePanel.tsx FilesPanel.tsx FileEditor.tsx Markdown.tsx Icons.tsx
   mission/                     Mission (tab shell, state, autosave), Gauge (countdown ring), Timeline,
-                               RouteSchematic, TacticalMap (Leaflet + OSM, reticles), RetBoard, fx (roll, decode, pulse)
+                               RouteSchematic, TacticalMap (Leaflet + OSM, reticles), RetBoard, fx (roll, decode, pulse),
+                               Assistant (DISPATCH AI chat), TimetablePanel (Transitous journeys)
 lib/
   parse.ts                     pure: files → graph (nodes, edges, ghosts), routines, queue, runs; map check; YAML edits
   layouts.ts                   the six layouts (deterministic; force layout for LINKS)
@@ -316,7 +357,9 @@ lib/
   commands.ts                  command-bar grammar
   server/fsWorkspace.ts        disk access, kept on the server
   transit/                     parse.ts (brief → trip), schedule.ts (backward plan, statuses, deep links),
-                               store.ts (trip/profile files), ovapi.ts, geo.ts (Nominatim, OSRM, place lookup), config.ts
+                               store.ts (trip/profile files), ovapi.ts, geo.ts (Nominatim, OSRM, place lookup), config.ts,
+                               motis.ts (Transitous journeys → legs), assistant.ts (Claude tools + tool loop),
+                               assistant-state.ts (app state as text for Claude), assistant-config.ts
 scripts/ovapi-proxy-worker.js  optional Cloudflare Worker: OVAPI CORS proxy for the GitHub Pages copy
 scripts/snapshot-workspace.mjs workspace/ → lib/sample-workspace.json (runs before dev/build)
 workspace/                     starter data
@@ -324,7 +367,7 @@ workspace/                     starter data
 
 - **Files are the truth.** The client holds the raw files it read, rebuilds the graph from them with `buildWorkspace(files)`, and after every write reads them again.
 - **Rendering.** A single `<canvas>` draws every view. The renderer redraws only when something changes, unless motion is on. View changes morph node positions over 260 ms with an exponential ease-out. It holds 60 fps with well over 1,000 nodes.
-- **Dependencies.** Next, React, `yaml`, Leaflet (MISSION map only, loaded on demand) and two self-hosted fonts. No UI kit, chart library or graph library.
+- **Dependencies.** Next, React, `yaml`, Leaflet (MISSION map only, loaded on demand), `@anthropic-ai/sdk` (DISPATCH AI only, loaded on demand) and two self-hosted fonts. No UI kit, chart library or graph library.
 
 ---
 
@@ -345,7 +388,11 @@ Note that this repository is **public**, so `workspace/` (the starter data) is p
 | A note is in the wrong domain | Add `domain:` to its frontmatter, or map its folder in `shadow.yaml`. |
 | "OPEN FOLDER" does nothing | You're on Firefox or Safari. Use Chrome, Edge or Arc, or use the disk source. |
 | Parse problems | The inspector's empty state lists YAML errors with file names under **PARSE PROBLEMS**. |
-| RET board says **OVAPI blocked from this page** | You're on a server-less copy. Set **CONFIG → OVAPI PROXY URL** (section 4.4), or run `npm run dev`. |
+| RET board says **OVAPI blocked from this page** | You're on a server-less copy. Set **CONFIG → OVAPI PROXY URL** (section 4.5), or run `npm run dev`. |
 | RET board says **OVAPI does not know this code** | The stop code is wrong or no longer used. Edit the stop and use **RE-LINK** to search again. |
-| A place is in the wrong spot on the map | Press **FIX** next to it in the ROUTE panel and search with the street or town added (section 4.3). |
+| A place is in the wrong spot on the map | Press **FIX** next to it in the ROUTE panel and search with the street or town added (section 4.4). |
+| DISPATCH AI says **OFFLINE** | No key. Set `ANTHROPIC_API_KEY` in `.env.local` and restart, or paste a key in **CONFIG** (section 4.1). |
+| DISPATCH AI says the key was rejected | The key is wrong, revoked, or the account has no credit. Check it at console.anthropic.com. |
+| TIMETABLE says it needs your home or the destination | Set **CONFIG → HOME ADDRESS**, then press **LOCATE** in the ROUTE panel so every place has coordinates. |
+| TIMETABLE finds nothing that fits | No ride arrives in time (late night, or the deadline is too tight). Change *arrive by* / *leave by*, or pick an option marked **AFTER** if you can be late. |
 | Map is blank but lines and reticles show | The tile server is unreachable or blocked. Switch **CONFIG → MAP TILES**. |

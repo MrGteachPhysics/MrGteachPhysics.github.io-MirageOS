@@ -32,6 +32,11 @@ export interface Leg {
   /** Saved RET stop id whose live departures pair with this leg. */
   stop?: string;
   auto?: boolean;
+  /** 'ov': taken from a real timetable (Transitous / OpenOV GTFS), not guessed. */
+  src?: 'ov';
+  headsign?: string; // where the vehicle is heading ("Pijnacker Zuid")
+  agency?: string; // operator ("RET", "NS")
+  track?: string; // platform / track at the boarding stop
 }
 
 export interface Trip {

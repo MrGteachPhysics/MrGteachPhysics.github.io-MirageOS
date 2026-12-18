@@ -48,6 +48,7 @@ const MODE_WORDS: [RegExp, Mode][] = [
 ];
 const MODE_DEFAULT_MIN: Record<Mode, number> = { walk: 5, bus: 12, tram: 12, metro: 10, train: 45, coach: 150, ferry: 15, transit: 30, bike: 15, car: 15, transfer: 4 };
 const STOP_NAME: Partial<Record<Mode, string>> = { bus: 'Bus stop', tram: 'Tram stop', metro: 'Metro station', train: 'Station', coach: 'Coach stop', ferry: 'Pier', transit: 'Stop' };
+const DUR_ONLY = /^\(?\s*(?:takes?|about|approx\.?|around|ca\.?|roughly|duration:?)?\s*(?:\d{1,2}\s*h(?:r|rs|ours?)?\s*\d{0,2}\s*(?:m|min|mins|minutes?)?|\d+(?:[.,]\d+)?\s*(?:h|hr|hrs|hours?|u|uur|m|min|mins|minutes?|minuten))\s*\)?$/i;
 export const GENERIC_PLACE = /^(home|bus stop|tram stop|metro station|metro exit|station|stop|coach stop|pier|exit|waypoint)$/i;
 
 const PREP_WORDS: [RegExp, string, number][] = [
@@ -157,7 +158,9 @@ export function parseTrip(input: string, opts: { now?: Date; buffer?: number; or
   const frags = text
     .split(/[.;\n]+|,|\s+(?:and then|then|after that|afterwards|followed by|&)\s+|\s+and\s+(?=(?:then\s+)?(?:take|catch|grab|ride|walk|transfer|change|switch|reach|get|arrive|hop|board|shower|eat|have|pack|dress|brush|make|drink|wake|cycle|bike|drive)\b)/i)
     .map((f) => f.replace(/^\s*(?:and|then|and then|first|finally|next|after|-|\*|•|\d+[.)])\s+/i, '').trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    // "…from Leuvehaven, 3h10" / "shower, 10 min": a fragment that is only a duration belongs to the step before it.
+    .reduce<string[]>((acc, f) => { if (acc.length && DUR_ONLY.test(f)) acc[acc.length - 1] += ` (${f.replace(/[()]/g, '').trim()})`; else acc.push(f); return acc; }, []);
 
   for (const raw of frags) {
     const time = firstTime(raw);

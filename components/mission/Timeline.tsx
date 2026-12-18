@@ -53,8 +53,9 @@ export function Timeline({ trip, schedule, now, edit, onChange, stops, boards, r
                   <span className="tl-label">{b.label}</span>
                   {b.fixed && <span className="tl-fixed mono" title="Fixed departure: the plan waits for it">@{clock(b.start)}</span>}
                   {(prep?.auto || leg?.auto) && <span className="tl-auto mono" title="Filled in by the parser: tweak or delete">AUTO</span>}
+                  {leg?.src === 'ov' && isRide(leg.mode) && <span className="tl-ov mono" title="Real departure from the timetable (Transitous, OpenOV GTFS)">TIMETABLE</span>}
                 </div>
-                {b.kind === 'leg' && b.from && b.to && <div className="tl-sub mono dim">{b.from} → {b.to}</div>}
+                {b.kind === 'leg' && b.from && b.to && <div className="tl-sub mono dim">{b.from} → {b.to}{leg?.headsign ? ` · towards ${leg.headsign}` : ''}{leg?.track ? ` · track ${leg.track}` : ''}{leg?.agency ? ` · ${leg.agency}` : ''}</div>}
                 {live && <LiveChip d={live.dep} stop={live.stop} plannedStart={b.start} now={now} />}
                 {b.conflict && <div className="tl-warn small"><IconWarn size={12} /> {b.conflict}</div>}
                 {edit && prep && <PrepEditor p={prep} onChange={(patch) => setPrep(prep.id, patch)} />}
