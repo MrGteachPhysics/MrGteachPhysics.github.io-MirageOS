@@ -1,0 +1,25 @@
+# SHADOW // MISSION transit profile. Read by the MISSION tab (key 7); edit here or in the UI.
+# home:  address for "Home": the map (located with OpenStreetMap Nominatim) and Google Maps links
+# stops: saved stops for the live RET board. code = OVAPI stop-area code (e.g. from the
+#        board's ADD STOP search) or comma-separated timing point codes (kind: tpc).
+#        walk = minutes from home, used to flag departures you can still make.
+# places: coordinates found for place names (OpenStreetMap Nominatim), so each is searched once.
+#        Fix a wrong one here or with FIX on the map.
+
+home: ""
+defaults:
+  buffer: 5
+stops:
+  - id: home-stop
+    name: Home stop
+    code: ""
+    kind: stoparea
+    walk: 4
+  - id: leuvehaven
+    name: Leuvehaven
+    code: ""
+    kind: stoparea
+    walk: 0
+places:
+  Cologne: {lat: 50.938361, lng: 6.959974, label: "Cologne, North Rhine-Westphalia, Germany"}
+  Leuvehaven: {lat: 51.914034, lng: 4.481991, label: "Leuvehaven, Schiedamsedijk, Stadsdriehoek"}

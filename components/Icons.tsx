@@ -33,3 +33,8 @@ export const IconDisk = ({ size, ...p }: P) => (<svg {...base(size)} {...p}><pat
 export const IconChevron = ({ size, ...p }: P) => (<svg {...base(size)} {...p}><path d="m6 3.5 4.5 4.5L6 12.5" /></svg>);
 export const IconDock = ({ size, ...p }: P) => (<svg {...base(size)} {...p}><path d="M2 2.75h12v10.5H2Z" /><path d="M10 2.75v10.5" /></svg>);
 export const IconWarn = ({ size, ...p }: P) => (<svg {...base(size)} {...p}><path d="M8 2 14.25 13.5H1.75Z" /><path d="M8 6.5v3M8 11.25v.25" /></svg>);
+// MISSION // TRANSIT
+export const IconMission = ({ size, ...p }: P) => (<svg {...base(size)} {...p}><circle cx="8" cy="8" r="5.5" /><path d="M8 1v3.5M8 11.5V15M1 8h3.5M11.5 8H15" /><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none" /></svg>);
+export const IconRefresh = ({ size, ...p }: P) => (<svg {...base(size)} {...p}><path d="M13 8a5 5 0 1 1-1.5-3.55" /><path d="M12.25 2v3h-3" /></svg>);
+export const IconExternal = ({ size, ...p }: P) => (<svg {...base(size)} {...p}><path d="M9 2.75h4.25V7M13 3 7.5 8.5" /><path d="M11.5 9.5v3.75H2.75V4.5H6.5" /></svg>);
+export const IconRoute = ({ size, ...p }: P) => (<svg {...base(size)} {...p}><circle cx="3.5" cy="12.5" r="1.5" /><circle cx="12.5" cy="3.5" r="1.5" /><path d="M5 12.5h4.5a2.25 2.25 0 0 0 0-4.5h-3a2.25 2.25 0 0 1 0-4.5H11" /></svg>);
